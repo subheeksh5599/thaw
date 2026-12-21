@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+dist/
+build/
+move/build/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.vercel/
+# private working notes
+RUNBOOK.md
+notes/
+keys/
+*.keystore
