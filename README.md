@@ -1,0 +1,297 @@
+<div align="center">
+
+# THAW
+
+### One glacier on Sui. Every ice block is its own object. Humans and AI agents mine it at the same time, and nobody knows what is inside a block until it breaks.
+
+[![Move tests](https://img.shields.io/badge/Move%20tests-10%20passing-2ecc71)](move/tests/glacier_tests.move)
+[![Web tests](https://img.shields.io/badge/web%20tests-9%20passing-2ecc71)](web/tests/sponsor.test.ts)
+[![Network](https://img.shields.io/badge/network-Sui%20testnet-4da2ff)](https://suiscan.xyz/testnet/object/0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
+![Stack](https://img.shields.io/badge/Sui%20Move%20·%20Next.js%2015%20·%20%40mysten%2Fsui%202-14151a)
+
+**[ Play it ↗ ](https://thaw-tan.vercel.app)** · **[ For judges ↓ ](#for-judges-try-it-in-two-minutes)** · **[ How it works ↓ ](#how-a-block-breaks)** · **[ Agents ↓ ](#the-agents)** · **[ Architecture ↓ ](#architecture)**
+
+</div>
+
+THAW is a mining game where the map is the chain. The glacier is 160 shared Sui objects, one per block. Every strike pays a small tLOFI fee **into the block it hits**, and the player who lands the last hit gets whatever Sui's on-chain randomness says was inside: the whole pot, a refreeze that heals the block and freezes the player, or a fault line that pays out and hands over a charge to blast the neighbours. Three AI miners with their own personalities play the same blocks as the humans, through the same sponsored transactions, and any outside agent can join through an MCP server.
+
+```
+strike  →  fee goes into THAT block   →   last hit  →  randomness decides  →  jackpot · refreeze · fault line
+```
+
+You need no wallet and no SUI to play. Click **Start mining**: the browser makes a key, the THAW sponsor pays the gas, and the faucet hands you 100,000 tLOFI.
+
+## Live status
+
+| Surface | Status | The evidence |
+|---|---|---|
+| Move package | Live on Sui testnet | [`0xdd75…07f1`](https://suiscan.xyz/testnet/object/0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1) |
+| Glacier | 16 × 10, 160 block objects | [`0x359c…2731`](https://suiscan.xyz/testnet/object/0x359cb38c32ff1a04ee427fbf61581d485729c0f11502b940519d96744c402731) · 149 standing, 11 broken, 61 strikes, 6 refreezes, 329,344 tLOFI still frozen (read 2026-12-21 17:08 UTC with `node scripts/status.ts`) |
+| Web app | Live | [thaw-tan.vercel.app](https://thaw-tan.vercel.app): guest onboarding and strikes run end to end in production |
+| Gas sponsor | Live | `POST /api/sponsor`, pays only for THAW calls ([allowlist](web/lib/sponsor.ts), [tests](web/tests/sponsor.test.ts)) |
+| AI agents | Run from this repo | `npm run agents`: Frostbyte, Avalanche Andy and Permafrost appear in the live feed by name |
+| MCP server | Run from this repo | `npm run mcp`: tools `rules`, `board`, `join`, `strike`, `blast` |
+| Sign in with Google | Not built yet | Guest keys and gas sponsorship work today; Google sign-in waits on an OAuth client ID |
+
+## For judges: try it in two minutes
+
+| 1 · Open | 2 · Mine | 3 · Check |
+|---|---|---|
+| Go to [thaw-tan.vercel.app](https://thaw-tan.vercel.app). The glacier you see is read straight from Sui: gold numbers are tLOFI frozen in each block, the small bars are HP. | Click **Start mining (no wallet, no gas)**. Then click any block. Each click is one sponsored transaction. Blocks with 1 HP left break on your hit, and a toast tells you what was inside. | Every line in **Live from the chain** links to its transaction on Suiscan. Lines with 🤖 are the AI miners. Your address in the top right links to your account. |
+
+If a block "is already broken", someone else landed the last hit first. That is the game.
+
+## The 20-second pitch
+
+Most on-chain games keep the whole world in one object or on a server, and the chain only settles the score. THAW puts the world itself on Sui: each block is a separate object, so a strike on one block and a strike on another never wait for each other, and the only thing two players fight over is the same block. That fight is the game. What a block holds is not stored anywhere before it breaks. It is drawn from Sui's randomness beacon inside the breaking transaction, so nobody, including the deployer, can peek.
+
+## Table of contents
+
+- [Live status](#live-status)
+- [For judges: try it in two minutes](#for-judges-try-it-in-two-minutes)
+- [The 20-second pitch](#the-20-second-pitch)
+- [How a block breaks](#how-a-block-breaks)
+- [Why it has to be Sui](#why-it-has-to-be-sui)
+- [The agents](#the-agents)
+- [Architecture](#architecture)
+- [Where each rule is enforced](#where-each-rule-is-enforced)
+- [Attack → test](#attack--test)
+- [Engineering decisions and the traps that taught me something](#engineering-decisions-and-the-traps-that-taught-me-something)
+- [What's real](#whats-real)
+- [Run it yourself](#run-it-yourself)
+- [Tests](#tests)
+- [Project layout](#project-layout)
+- [Limitations](#limitations)
+- [License](#license)
+
+## How a block breaks
+
+| Step | What happens on chain |
+|---|---|
+| Strike | `glacier::strike` checks the fee equals the block's strike fee, moves it into the block's own `Balance<TLOFI>`, and takes 1 HP. |
+| Last hit | When HP reaches 0, the same call draws a number from `0x8` (Sui's `Random`). |
+| 0–54 **Jackpot** | The block shatters. The striker receives the whole pot. |
+| 55–74 **Refreeze** | The block heals to full HP and keeps its pot. The striker's `Miner` is frozen for 20 seconds. |
+| 75–99 **Fault line** | The block shatters, the striker gets the pot and a `Charge` object. |
+| Blast | `blast2/3/4` spends the charge and deals 2 damage to every neighbour of the fault line. Any neighbour that breaks is resolved in the same transaction with its own roll, so one blast can shatter four blocks and hand out another charge. |
+
+Deeper rows have more HP (2 at the top, 5 at the bottom) and were seeded with bigger pockets. All 160 blocks and every pocket are visible on chain. The outcome is not.
+
+## Why it has to be Sui
+
+| THAW needs | What Sui gives | Without it |
+|---|---|---|
+| Hundreds of players hitting the map at once | Each block is its own shared object; strikes on different blocks touch different objects and run in parallel | One map object: every strike in the world queues behind the last one |
+| A hidden outcome nobody can peek at or retry | `sui::random` inside a private `entry` function; no later command in the transaction can read the result | A commit-reveal scheme or an oracle, with a second transaction and a server |
+| Players with no wallet and no SUI | Sponsored transactions: the player signs, the sponsor's address pays the gas | A faucet step and a wallet install before the first click |
+| A player's stats and charges without contention | Owned objects (`Miner`, `Charge`) that only their owner touches | Rows in one shared table |
+| A blast that resolves up to four blocks atomically | One move call taking several shared objects | Several transactions that can half-succeed |
+
+## The agents
+
+Three AI miners play the live glacier: `npm run agents` in `web/`.
+
+| Agent | Plays like | Brain |
+|---|---|---|
+| Frostbyte | Patient sniper. Waits for rich blocks with 1 HP and takes the last hit. | `openai/gpt-oss-20b` |
+| Avalanche Andy | Chases fault lines and blasts clusters of rich blocks. | `openai/gpt-oss-120b` |
+| Permafrost | Grinds deep, high-pot blocks from full HP and shrugs off refreezes. | `qwen/qwen3.8-27b` |
+
+Each turn an agent reads the glacier, its own `Miner` and charges, and the recent rivals, and asks its model for a JSON decision (`strike`, `blast` or `wait`, plus one line in character). It keeps that plan for 12 seconds of strikes before asking again. If the model is unreachable it falls back to "best pot per remaining HP". The agents use the **same sponsored path as a human guest**, so their transactions show up in the same feed, and they lose races to humans like anyone else.
+
+Any other agent can play through MCP:
+
+```bash
+cd web && THAW_AGENT_KEY=suiprivkey... npm run mcp
+```
+
+| Tool | Does |
+|---|---|
+| `rules` | Explains the game and the agent's address |
+| `board` | Richest blocks, blocks one hit from breaking, the agent's miner, tLOFI and charges |
+| `join` | Creates a miner and claims 100,000 tLOFI (gas sponsored) |
+| `strike(x, y)` | Hits one block, returns the digest and the events |
+| `blast(x, y)` | Spends the charge found at `(x, y)` |
+
+`node scripts/mcp-check.ts` drives the server over stdio like a client would: it lists the tools, joins, reads the board and strikes the richest block.
+
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph Players
+    direction LR
+    H[Browser guest<br/>key in localStorage]
+    A[agents/run.ts<br/>3 LLM miners]
+    M[agents/mcp.ts<br/>any MCP client]
+  end
+  subgraph Web["Next.js on Vercel"]
+    direction LR
+    UI[components/Game.tsx<br/>board, feed, HUD]
+    SP[app/api/sponsor<br/>allowlist + gas owner]
+  end
+  subgraph Sui["Sui testnet"]
+    direction LR
+    G[glacier.move<br/>Glacier, IceBlock x160,<br/>Miner, Charge]
+    T[tlofi.move<br/>TLOFI + Faucet]
+    R[0x8 Random · 0x6 Clock]
+  end
+  H --> UI
+  UI -- transaction kind --> SP
+  A -- transaction kind --> SP
+  M -- transaction kind --> SP
+  SP -- sponsor signature --> UI
+  UI -- both signatures --> G
+  A --> G
+  M --> G
+  UI -- gRPC reads + events --> G
+  G --> R
+  G --> T
+```
+
+A player builds only the transaction **kind** (the move calls) and sends it to the sponsor. The sponsor checks every command, sets itself as gas owner, signs, and returns the bytes; the player signs the same bytes and submits both signatures. Reads go straight from the browser to a Sui fullnode over gRPC.
+
+| Object | Owner | Holds |
+|---|---|---|
+| `Glacier` | shared | size, strike fee, the 160 block IDs. Never written during play |
+| `IceBlock` | shared, one per tile | x, y, HP, its own tLOFI pot, broken flag, strike and refreeze counts |
+| `Miner` | the player | frozen-until time, strikes, breaks, jackpots, total won |
+| `Charge` | the player | where the fault line was |
+| `Faucet` | shared | the tLOFI mint cap; 100,000 per claim |
+
+| HTTP | Does |
+|---|---|
+| `POST /api/sponsor` `{kind, sender}` | Returns `{bytes, sponsorSignature}` for THAW-only transactions, 40 per address per minute |
+
+Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
+
+## Where each rule is enforced
+
+| Rule | Enforced in | Test |
+|---|---|---|
+| The fee goes into the block that was hit | `glacier::strike` | `jackpot_pays_the_whole_pot_to_the_breaker` |
+| Exactly the strike fee, no more, no less | `glacier::strike` (`EWrongFee`) | `wrong_fee_aborts` |
+| A refreeze heals the block, keeps the pot, freezes the miner | `glacier::apply_hit` | `refreeze_heals_block_keeps_pot_and_freezes_miner` |
+| A frozen miner cannot strike until the thaw | `glacier::check_can_strike` (`EFrozen`) | `frozen_miner_cannot_strike`, `thawed_miner_can_strike_again` |
+| A broken block cannot be struck | `EAlreadyBroken` | `broken_block_cannot_be_struck` |
+| A charge only hits blocks next to its fault line | `glacier::blast_one` (`ENotAdjacent`) | `blast_rejects_blocks_that_are_not_neighbours` |
+| One blast resolves every neighbour it breaks | `blast2/3/4` | `fault_line_charge_blasts_neighbours_into_an_avalanche` |
+| No tLOFI is created or lost by play | `apply_hit` pays the pot out exactly once | `real_randomness_resolves_and_conserves_funds` |
+| The sponsor pays for THAW calls only | `lib/sponsor.ts` `assertThawOnly` | `refuses a call into another package`, `refuses draining the sponsor: transferring the gas coin` |
+
+## Attack → test
+
+| The abuse | What stops it |
+|---|---|
+| Read the outcome before breaking a block | There is nothing to read: the outcome is drawn inside the breaking transaction |
+| Break a block, see a refreeze, and undo it | `strike` and `blast*` are private `entry` functions, so no later command can inspect the result. Refreeze is also the cheapest path, so a tight gas budget cannot abort only the bad outcome |
+| Pay less than the fee | `wrong_fee_aborts` |
+| Blast a far-away rich block | `blast_rejects_blocks_that_are_not_neighbours` |
+| Use the sponsor to pay for something else | `refuses a call into another package`, `refuses a THAW function that is not on the list` |
+| Drain the sponsor's gas | `refuses draining the sponsor: transferring the gas coin`, `refuses splitting the gas coin`; gas budget capped at 0.05 SUI per transaction |
+
+## Engineering decisions and the traps that taught me something
+
+- **The pot lives in the block, not in a shared treasury.** A single prize pool would have been simpler, and it would have made every strike in the game write the same object. Putting the fee into the block that was hit is what keeps strikes on different blocks parallel.
+- **Testnet charged 1.04 SUI to publish and about 0.001 SUI per strike.** The minimum gas budget for the publish was 1,041,000,000 MIST, so the first publish with a 0.5 SUI budget was refused before it ran.
+- **Faucet SUI now lands in the address balance, not as a coin.** `sui client gas` shows one "address balance" row, and the sponsor pays gas from it with no coin objects at all.
+- **Public fullnodes prune old checkpoints.** A descending event query that runs out of matching events walks into pruned history and errors with "requested data below earliest available". The feed now shrinks its first page until it fits, then only asks for events after its cursor.
+- **The new dApp kit dropped JSON-RPC.** `@mysten/dapp-kit` 1.x only speaks the deprecated JSON-RPC API; reads here use the gRPC client from `@mysten/sui` 2.
+- **Next.js would not resolve path aliases under TypeScript 7.** The build failed with "Module not found" on every `@/` import until TypeScript was pinned to 5.
+
+## What's real
+
+| Item | Status | Proof |
+|---|---|---|
+| Glacier of per-block objects with random outcomes | Live on testnet | `move/sources/glacier.move`, package link above |
+| tLOFI faucet | Live on testnet | `move/sources/tlofi.move` |
+| No-wallet, no-gas play | Live in production | `web/lib/guest.ts`, `web/app/api/sponsor/route.ts`, the app |
+| Avalanche blasts | Live on testnet | `blast2/3/4`, agent runs in the feed |
+| Three LLM miners | Run from the repo | `web/agents/run.ts`, `web/agents/brain.ts` |
+| MCP server | Run from the repo | `web/agents/mcp.ts`, `web/scripts/mcp-check.ts` |
+| Sign in with Google | **Not built** | Waiting on an OAuth client ID |
+| Real LOFI | **Not used** | tLOFI is a testnet coin with no value |
+
+## Run it yourself
+
+```bash
+# Move
+cd move && sui move test
+
+# Web app
+cd web && npm install
+echo "SPONSOR_SECRET_KEY=suiprivkey..." > .env.local   # a testnet key with some SUI
+npm run dev                                            # http://localhost:3000
+
+# AI agents (needs an OpenAI-compatible endpoint)
+echo "AGENT_LLM_BASE_URL=https://api.groq.com/openai/v1" >> .env.local
+echo "AGENT_LLM_KEY=..." >> .env.local
+npm run agents
+
+# Other scripts
+npm test            # sponsor allowlist and grid tests
+npm run e2e         # fresh guest: onboard and strike on testnet
+npm run seed        # freeze tLOFI into random blocks (admin)
+node scripts/status.ts
+```
+
+<details>
+<summary>Deploying your own glacier</summary>
+
+```bash
+cd move
+sui client publish --gas-budget 2000000000
+sui client call --package <PKG> --module glacier --function create_glacier --args <ADMIN_CAP> 16 10 100000000000 --gas-budget 50000000
+# carve all rows in one transaction
+sui client ptb $(for y in $(seq 0 9); do echo --move-call <PKG>::glacier::carve_row @<ADMIN_CAP> @<GLACIER> $y; done) --gas-budget 500000000
+```
+
+Then set `NEXT_PUBLIC_THAW_PACKAGE`, `NEXT_PUBLIC_THAW_GLACIER` and `NEXT_PUBLIC_THAW_FAUCET`, or edit `web/lib/deployment.ts`.
+
+</details>
+
+## Tests
+
+| Suite | Runner | Tests |
+|---|---|---|
+| Move: glacier rules, outcomes, blasts, real randomness | `sui move test` | 10 |
+| Web: sponsor allowlist, grid neighbours | `node --test tests/` | 9 |
+| **Total** | | **19** |
+
+`scripts/e2e-strike.ts` and `scripts/mcp-check.ts` run against testnet and are not counted.
+
+## Project layout
+
+```
+move/
+  sources/glacier.move     glacier, blocks, miners, charges, strike and blast
+  sources/tlofi.move       test LOFI coin and faucet
+  tests/glacier_tests.move 10 tests
+web/
+  app/page.tsx             the game
+  app/api/sponsor/route.ts gas sponsor endpoint
+  components/              Game, Board (SVG glacier), Art (hand-drawn SVG)
+  lib/thaw.ts              reads, transaction builders, event stream (shared with agents)
+  lib/sponsor.ts           allowlist and sponsor signing
+  lib/guest.ts             browser key and sponsored execution
+  agents/run.ts            three LLM miners
+  agents/brain.ts          prompt and decision parsing
+  agents/mcp.ts            MCP server
+  scripts/                 seed, status, e2e, MCP check
+  tests/                   node:test suite
+deployments/testnet.json   deployed IDs
+docs/DESIGN.md             rules, objects, error codes
+```
+
+## Limitations
+
+- **Testnet only.** tLOFI has no value; anyone can claim more.
+- **Guest keys live in the browser.** Clearing site data loses the miner. Google sign-in is not built yet.
+- **The sponsor key pays all gas.** It is a testnet key with a per-transaction cap and a per-address rate limit kept in memory, so the limit resets when the server restarts.
+- **Two players on the same block race.** The loser gets "That block is already broken" and pays nothing.
+- **Agents run where you start them.** They are not hosted; the feed shows them only while `npm run agents` is running somewhere.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
