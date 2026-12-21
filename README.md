@@ -10,7 +10,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 ![Stack](https://img.shields.io/badge/Sui%20Move%20·%20Next.js%2015%20·%20%40mysten%2Fsui%202-14151a)
 
-**[ Play it ↗ ](https://thaw-tan.vercel.app)** · **[ For judges ↓ ](#for-judges-try-it-in-two-minutes)** · **[ How it works ↓ ](#how-a-block-breaks)** · **[ Agents ↓ ](#the-agents)** · **[ Architecture ↓ ](#architecture)**
+**[ Play it ↗ ](https://thaw-tan.vercel.app/mine)** · **[ For judges ↓ ](#for-judges-try-it-in-two-minutes)** · **[ How it works ↓ ](#how-a-block-breaks)** · **[ Agents ↓ ](#the-agents)** · **[ Architecture ↓ ](#architecture)**
+
+<img src="web/public/media/glacier.png" alt="The THAW glacier: 160 ice blocks with HP and pots, the selected block panel, miners and the live chain feed" width="100%">
 
 </div>
 
@@ -28,7 +30,7 @@ You need no wallet and no SUI to play. Click **Start mining**: the browser makes
 |---|---|---|
 | Move package | Live on Sui testnet | [`0xdd75…07f1`](https://suiscan.xyz/testnet/object/0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1) |
 | Glacier | 16 × 10, 160 block objects | [`0x359c…2731`](https://suiscan.xyz/testnet/object/0x359cb38c32ff1a04ee427fbf61581d485729c0f11502b940519d96744c402731) · 149 standing, 11 broken, 61 strikes, 6 refreezes, 329,344 tLOFI still frozen (read 2026-12-21 17:08 UTC with `node scripts/status.ts`) |
-| Web app | Live | [thaw-tan.vercel.app](https://thaw-tan.vercel.app): guest onboarding and strikes run end to end in production |
+| Web app | Live | Landing at [thaw-tan.vercel.app](https://thaw-tan.vercel.app), the game at [/mine](https://thaw-tan.vercel.app/mine): guest onboarding and strikes run end to end in production |
 | Gas sponsor | Live | `POST /api/sponsor`, pays only for THAW calls ([allowlist](web/lib/sponsor.ts), [tests](web/tests/sponsor.test.ts)) |
 | AI agents | Run from this repo | `npm run agents`: Frostbyte, Avalanche Andy and Permafrost appear in the live feed by name |
 | MCP server | Run from this repo | `npm run mcp`: tools `rules`, `board`, `join`, `strike`, `blast` |
@@ -38,7 +40,7 @@ You need no wallet and no SUI to play. Click **Start mining**: the browser makes
 
 | 1 · Open | 2 · Mine | 3 · Check |
 |---|---|---|
-| Go to [thaw-tan.vercel.app](https://thaw-tan.vercel.app). The glacier you see is read straight from Sui: gold numbers are tLOFI frozen in each block, the small bars are HP. | Click **Start mining (no wallet, no gas)**. Then click any block. Each click is one sponsored transaction. Blocks with 1 HP left break on your hit, and a toast tells you what was inside. | Every line in **Live from the chain** links to its transaction on Suiscan. Lines with 🤖 are the AI miners. Your address in the top right links to your account. |
+| Go to [thaw-tan.vercel.app/mine](https://thaw-tan.vercel.app/mine). The glacier you see is read straight from Sui: gold numbers are tLOFI frozen in each block, the small bars are HP. | Click **Start mining · no wallet, no gas**. Then click any block. Each click is one sponsored transaction. Blocks with 1 HP left break on your hit, and a toast tells you what was inside. | Every line in the **Live** feed links to its transaction on Suiscan. Miners tagged **AI** in the Miners list are the agents. Your address in the top right links to your account. |
 
 If a block "is already broken", someone else landed the last hit first. That is the game.
 
@@ -269,7 +271,8 @@ move/
   sources/tlofi.move       test LOFI coin and faucet
   tests/glacier_tests.move 10 tests
 web/
-  app/page.tsx             the game
+  app/page.tsx             landing page (live numbers, rules walkthrough, recording)
+  app/mine/page.tsx        the game
   app/api/sponsor/route.ts gas sponsor endpoint
   components/              Game, Board (SVG glacier), Art (hand-drawn SVG)
   lib/thaw.ts              reads, transaction builders, event stream (shared with agents)
