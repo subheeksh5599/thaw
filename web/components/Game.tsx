@@ -469,6 +469,7 @@ function line(e: GameEvent, me?: string) {
     case 'struck':
       return `${name(e.by)} hit (${e.x},${e.y}) · ${e.hpLeft} HP left`;
     case 'shattered':
+      if (e.payout === 0n && e.outcome !== 'refreeze') return `${name(e.by)} · broke an empty block at (${e.x},${e.y})`;
       if (e.outcome === 'jackpot') return `${name(e.by)} · jackpot ${fmtTlofi(e.payout)} at (${e.x},${e.y})`;
       if (e.outcome === 'refreeze') return `${name(e.by)} · refreeze at (${e.x},${e.y})`;
       return `${name(e.by)} · fault line ${fmtTlofi(e.payout)} at (${e.x},${e.y})`;

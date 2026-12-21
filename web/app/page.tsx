@@ -1,5 +1,6 @@
-import Game from '@/components/Game';
+import Landing from '@/components/Landing';
+import './landing.css';
 
 export default function Page() {
-  return <Game />;
+  return <Landing />;
 }
