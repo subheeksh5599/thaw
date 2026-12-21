@@ -1,0 +1,219 @@
+// Chain logic shared by the web app and the AI agents (plain TS, no React, runs in Node too).
+import { SuiGrpcClient } from '@mysten/sui/grpc';
+import { Transaction, coinWithBalance } from '@mysten/sui/transactions';
+import {
+  CHARGE_TYPE,
+  COIN_TYPE,
+  DECIMALS,
+  FAUCET_ID,
+  GLACIER_ID,
+  GRPC_URL,
+  MINER_TYPE,
+  NETWORK,
+  PACKAGE_ID,
+} from './deployment.ts';
+
+export type Block = {
+  id: string;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  pot: bigint;
+  broken: boolean;
+  strikes: number;
+  refreezes: number;
+  fee: bigint;
+  version: string;
+};
+
+export type GlacierState = { width: number; height: number; fee: bigint; blocks: Block[] };
+
+export type Miner = {
+  id: string;
+  frozenUntilMs: number;
+  strikes: number;
+  breaks: number;
+  jackpots: number;
+  won: bigint;
+};
+
+export type Charge = { id: string; x: number; y: number };
+
+export const OUTCOME = ['jackpot', 'refreeze', 'fault'] as const;
+export type Outcome = (typeof OUTCOME)[number];
+
+export type GameEvent =
+  | { kind: 'struck'; digest: string; checkpoint?: string; x: number; y: number; by: string; hpLeft: number; pot: bigint; damage: number }
+  | { kind: 'shattered'; digest: string; checkpoint?: string; x: number; y: number; by: string; outcome: Outcome; payout: bigint }
+  | { kind: 'blasted'; digest: string; checkpoint?: string; x: number; y: number; by: string; targets: number }
+  | { kind: 'seeded'; digest: string; checkpoint?: string; block: string; amount: bigint };
+
+export function makeClient() {
+  return new SuiGrpcClient({ network: NETWORK, baseUrl: GRPC_URL });
+}
+
+export type Client = ReturnType<typeof makeClient>;
+
+const n = (v: unknown) => Number(v ?? 0);
+const b = (v: unknown) => BigInt((v as string | number | undefined) ?? 0);
+
+export function toTlofi(raw: bigint): number {
+  return Number(raw) / 10 ** DECIMALS;
+}
+
+export function fmtTlofi(raw: bigint): string {
+  const v = toTlofi(raw);
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
+  if (v >= 10_000) return `${Math.round(v / 1000)}k`;
+  if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
+  return `${Math.round(v)}`;
+}
+
+let cachedIds: string[] | null = null;
+let cachedMeta: { width: number; height: number; fee: bigint } | null = null;
+
+export async function readGlacier(client: Client): Promise<GlacierState> {
+  if (!cachedIds || !cachedMeta) {
+    const g = await client.core.getObject({ objectId: GLACIER_ID, include: { json: true } });
+    const j = g.object.json as Record<string, unknown>;
+    cachedIds = j.blocks as string[];
+    cachedMeta = { width: n(j.width), height: n(j.height), fee: b(j.strike_fee) };
+  }
+  const ids = cachedIds;
+  const pages: Promise<Block[]>[] = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const slice = ids.slice(i, i + 50);
+    pages.push(
+      client.core.getObjects({ objectIds: slice, include: { json: true } }).then((r) =>
+        r.objects.flatMap((o) => {
+          if (o instanceof Error || !('json' in o) || !o.json) return [];
+          const j = o.json as Record<string, unknown>;
+          return [
+            {
+              id: o.objectId,
+              x: n(j.x),
+              y: n(j.y),
+              hp: n(j.hp),
+              maxHp: n(j.max_hp),
+              pot: b(j.pot),
+              broken: Boolean(j.broken),
+              strikes: n(j.strikes),
+              refreezes: n(j.refreezes),
+              fee: b(j.strike_fee),
+              version: o.version,
+            },
+          ];
+        }),
+      ),
+    );
+  }
+  const blocks = (await Promise.all(pages)).flat();
+  return { ...cachedMeta, blocks };
+}
+
+export async function findMiner(client: Client, owner: string): Promise<Miner | null> {
+  const r = await client.core.listOwnedObjects({ owner, type: MINER_TYPE, include: { json: true }, limit: 10 });
+  const mine = r.objects.find((o) => (o.json as Record<string, unknown> | undefined)?.glacier === GLACIER_ID);
+  if (!mine) return null;
+  const j = mine.json as Record<string, unknown>;
+  return {
+    id: mine.objectId,
+    frozenUntilMs: n(j.frozen_until_ms),
+    strikes: n(j.strikes),
+    breaks: n(j.breaks),
+    jackpots: n(j.jackpots),
+    won: b(j.won),
+  };
+}
+
+export async function findCharges(client: Client, owner: string): Promise<Charge[]> {
+  const r = await client.core.listOwnedObjects({ owner, type: CHARGE_TYPE, include: { json: true }, limit: 50 });
+  return r.objects
+    .filter((o) => (o.json as Record<string, unknown> | undefined)?.glacier === GLACIER_ID)
+    .map((o) => {
+      const j = o.json as Record<string, unknown>;
+      return { id: o.objectId, x: n(j.x), y: n(j.y) };
+    });
+}
+
+export async function tlofiBalance(client: Client, owner: string): Promise<bigint> {
+  const r = await client.core.getBalance({ owner, coinType: COIN_TYPE });
+  return BigInt(r.balance.balance);
+}
+
+export async function suiBalance(client: Client, owner: string): Promise<bigint> {
+  const r = await client.core.getBalance({ owner });
+  return BigInt(r.balance.balance);
+}
+
+// === Transaction builders (return a Transaction with no sender/gas set) ===
+
+/** Claim tLOFI from the faucet and, if needed, create a Miner. */
+export function onboardTx(withMiner: boolean) {
+  const tx = new Transaction();
+  tx.moveCall({ target: `${PACKAGE_ID}::tlofi::claim_to_sender`, arguments: [tx.object(FAUCET_ID)] });
+  if (withMiner) tx.moveCall({ target: `${PACKAGE_ID}::glacier::join`, arguments: [tx.object(GLACIER_ID)] });
+  return tx;
+}
+
+export function strikeTx(blockId: string, minerId: string, fee: bigint) {
+  const tx = new Transaction();
+  const pay = coinWithBalance({ type: COIN_TYPE, balance: fee });
+  tx.moveCall({
+    target: `${PACKAGE_ID}::glacier::strike`,
+    arguments: [tx.object(blockId), tx.object(minerId), pay, tx.object.random(), tx.object.clock()],
+  });
+  return tx;
+}
+
+export function neighbours(state: GlacierState, x: number, y: number): Block[] {
+  const at = (cx: number, cy: number) => state.blocks.find((bl) => bl.x === cx && bl.y === cy);
+  return [at(x, y - 1), at(x + 1, y), at(x, y + 1), at(x - 1, y)].filter((bl): bl is Block => Boolean(bl));
+}
+
+/** Blast every neighbour of the charge. Broken neighbours are skipped on-chain. */
+export function blastTx(charge: Charge, targets: Block[], minerId: string) {
+  if (targets.length < 2 || targets.length > 4) throw new Error(`a blast needs 2-4 neighbours, got ${targets.length}`);
+  const tx = new Transaction();
+  tx.moveCall({
+    target: `${PACKAGE_ID}::glacier::blast${targets.length}`,
+    arguments: [
+      tx.object(charge.id),
+      ...targets.map((t) => tx.object(t.id)),
+      tx.object(minerId),
+      tx.object.random(),
+      tx.object.clock(),
+    ],
+  });
+  return tx;
+}
+
+// === Events ===
+
+export function parseEvent(e: { eventType: string; json?: unknown; transactionDigest: string; checkpoint?: unknown }): GameEvent | null {
+  const j = (e.json ?? {}) as Record<string, unknown>;
+  const name = e.eventType.split('::').pop();
+  const base = { digest: e.transactionDigest, checkpoint: e.checkpoint ? String(e.checkpoint) : undefined };
+  switch (name) {
+    case 'Struck':
+      return { kind: 'struck', ...base, x: n(j.x), y: n(j.y), by: String(j.by), hpLeft: n(j.hp_left), pot: b(j.pot), damage: n(j.damage) };
+    case 'Shattered':
+      return { kind: 'shattered', ...base, x: n(j.x), y: n(j.y), by: String(j.by), outcome: OUTCOME[n(j.outcome)] ?? 'jackpot', payout: b(j.payout) };
+    case 'Blasted':
+      return { kind: 'blasted', ...base, x: n(j.x), y: n(j.y), by: String(j.by), targets: n(j.targets) };
+    case 'Seeded':
+      return { kind: 'seeded', ...base, block: String(j.block), amount: b(j.amount) };
+    default:
+      return null;
+  }
+}
+
+export async function recentEvents(client: Client, limit = 40): Promise<GameEvent[]> {
+  const r = await client.core.listEvents({ filter: { emitModule: `${PACKAGE_ID}::glacier` }, limit, order: 'descending' });
+  return r.events.map(parseEvent).filter((e): e is GameEvent => e !== null);
+}
+
+export function shortAddr(a: string) {
+  return `${a.slice(0, 6)}…${a.slice(-4)}`;
+}

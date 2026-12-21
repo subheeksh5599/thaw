@@ -1,0 +1,12 @@
+{
+  "network": "testnet",
+  "packageId": "0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1",
+  "glacierId": "0x359cb38c32ff1a04ee427fbf61581d485729c0f11502b940519d96744c402731",
+  "faucetId": "0xbc3054f006ce29941243d8f88682b50cfd95539375e2e6b464c44f51f4d1ced5",
+  "tlofiMetadataId": "0xc1e8f2c1150634ca0ee07465798f8e971b60b4d8871437a94dac5efccc65f0bc",
+  "coinType": "0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1::tlofi::TLOFI",
+  "width": 16,
+  "height": 10,
+  "strikeFee": "100000000000",
+  "publishTx": "see .publish.json (local)"
+}
