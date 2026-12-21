@@ -247,7 +247,9 @@ export class EventStream {
     const r = await this.client.core.listEvents({ filter, limit: 50, after: this.cursor });
     if (r.events.length) {
       const fresh = r.events.map(parseEvent).filter((e): e is GameEvent => e !== null).reverse();
-      this.events = [...fresh, ...this.events].slice(0, this.keep);
+      const key = (e: GameEvent) => `${e.digest}:${e.kind}:${'x' in e ? `${e.x},${e.y}` : ''}`;
+      const have = new Set(this.events.map(key));
+      this.events = [...fresh.filter((e) => !have.has(key(e))), ...this.events].slice(0, this.keep);
       this.cursor = r.endCursor ?? this.cursor;
     }
     return this.events;
