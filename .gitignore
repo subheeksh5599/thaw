@@ -16,3 +16,4 @@ notes/
 keys/
 *.keystore
 .local/
+**/.keys.json

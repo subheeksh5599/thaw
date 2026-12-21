@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "name": "Frostbyte",
+    "address": "0x80eaacde002d0bbd02640508b52c4b613ecbf864ba4f881c8b1601341512ae1c"
+  },
+  {
+    "name": "Avalanche Andy",
+    "address": "0xc35225fc74927eed981fcd0c73b78d71f2d880564d5d76b6ef52c11b1e98372c"
+  },
+  {
+    "name": "Permafrost",
+    "address": "0x9aa92dbb45e89902632b307c0e52f5bcf32f7f1b5d0536a41511bdfe3b712f0e"
+  }
+]
