@@ -214,6 +214,46 @@ export async function recentEvents(client: Client, limit = 40): Promise<GameEven
   return r.events.map(parseEvent).filter((e): e is GameEvent => e !== null);
 }
 
+/**
+ * Live event feed over gRPC. A fullnode only keeps recent checkpoints, and a descending scan that
+ * runs out of matches walks into pruned history and errors, so the first page shrinks until it fits.
+ * After that, only events newer than the cursor are fetched.
+ */
+export class EventStream {
+  events: GameEvent[] = [];
+  private cursor: string | null = null;
+  private client: Client;
+  private keep: number;
+  constructor(client: Client, keep = 60) {
+    this.client = client;
+    this.keep = keep;
+  }
+
+  async poll(): Promise<GameEvent[]> {
+    const filter = { emitModule: `${PACKAGE_ID}::glacier` };
+    if (this.cursor === null) {
+      for (const limit of [50, 20, 8, 3, 1]) {
+        try {
+          const r = await this.client.core.listEvents({ filter, limit, order: 'descending' });
+          this.events = r.events.map(parseEvent).filter((e): e is GameEvent => e !== null);
+          this.cursor = r.startCursor ?? null;
+          return this.events;
+        } catch {
+          // try a smaller first page
+        }
+      }
+      return this.events;
+    }
+    const r = await this.client.core.listEvents({ filter, limit: 50, after: this.cursor });
+    if (r.events.length) {
+      const fresh = r.events.map(parseEvent).filter((e): e is GameEvent => e !== null).reverse();
+      this.events = [...fresh, ...this.events].slice(0, this.keep);
+      this.cursor = r.endCursor ?? this.cursor;
+    }
+    return this.events;
+  }
+}
+
 export function shortAddr(a: string) {
   return `${a.slice(0, 6)}…${a.slice(-4)}`;
 }

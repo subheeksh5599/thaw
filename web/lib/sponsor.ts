@@ -38,7 +38,7 @@ export function assertThawOnly(tx: Transaction) {
         if (c.$kind === 'SplitCoins' && c.SplitCoins.coin.$kind === 'GasCoin') throw new Error('gas coin cannot be split');
         if (c.$kind === 'MergeCoins' && c.MergeCoins.destination.$kind === 'GasCoin') throw new Error('gas coin cannot be used');
         break;
-      case 'Intent':
+      case '$Intent':
         // coinWithBalance intents resolve to splits of the sender's coins
         break;
       default:
