@@ -11,6 +11,7 @@ import {
   MINER_TYPE,
   NETWORK,
   PACKAGE_ID,
+  TYPES_PACKAGE_ID,
 } from './deployment.ts';
 
 export type Block = {
@@ -150,10 +151,10 @@ export async function suiBalance(client: Client, owner: string): Promise<bigint>
 
 // === Transaction builders (return a Transaction with no sender/gas set) ===
 
-/** Claim tLOFI from the faucet and, if needed, create a Miner. */
-export function onboardTx(withMiner: boolean) {
+/** Claim tLOFI from the faucet and/or create a Miner. */
+export function onboardTx(withMiner: boolean, withClaim = true) {
   const tx = new Transaction();
-  tx.moveCall({ target: `${PACKAGE_ID}::tlofi::claim_to_sender`, arguments: [tx.object(FAUCET_ID)] });
+  if (withClaim) tx.moveCall({ target: `${PACKAGE_ID}::tlofi::claim_to_sender`, arguments: [tx.object(FAUCET_ID)] });
   if (withMiner) tx.moveCall({ target: `${PACKAGE_ID}::glacier::join`, arguments: [tx.object(GLACIER_ID)] });
   return tx;
 }
@@ -236,6 +237,36 @@ export function parseEvent(e: { eventType: string; json?: unknown; transactionDi
 export async function recentEvents(client: Client, limit = 40): Promise<GameEvent[]> {
   const r = await client.core.listEvents({ filter: { emitModule: `${PACKAGE_ID}::glacier` }, limit, order: 'descending' });
   return r.events.map(parseEvent).filter((e): e is GameEvent => e !== null);
+}
+
+export type Claim = { digest: string; at: number; by: string; amount: bigint };
+
+/** Latest faucet claims, read from the transactions themselves. Covers calls through either package version. */
+export async function recentClaims(client: Client, max = 12): Promise<Claim[]> {
+  const read = async (pkg: string): Promise<Claim[]> => {
+    for (const limit of [20, 8, 3, 1]) {
+      try {
+        const r = await client.core.listTransactions({
+          filter: { function: `${pkg}::tlofi::claim_to_sender` },
+          limit,
+          order: 'descending',
+          include: { transaction: true, balanceChanges: true },
+        });
+        return r.transactions.flatMap((t) => {
+          if (t.$kind !== 'Transaction') return [];
+          const by = t.Transaction.transaction.sender;
+          const got = t.Transaction.balanceChanges.find((c) => c.address === by && c.coinType === COIN_TYPE);
+          if (!by || !got || BigInt(got.amount) <= 0n) return [];
+          return [{ digest: t.Transaction.digest, at: Number(t.Transaction.timestampMs ?? 0), by, amount: BigInt(got.amount) }];
+        });
+      } catch {
+        // the scan reached pruned history: ask for fewer
+      }
+    }
+    return [];
+  };
+  const pages = await Promise.all([...new Set([PACKAGE_ID, TYPES_PACKAGE_ID])].map(read));
+  return pages.flat().sort((a, b) => b.at - a.at).slice(0, max);
 }
 
 /**

@@ -1,4 +1,5 @@
-// A guest wallet: a key kept in this browser, gas paid by the THAW sponsor.
+// Players and how their transactions are sent. A guest is a key kept in this browser; a wallet is in wallet.ts.
+// Either way the THAW sponsor pays the gas.
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import type { Transaction } from '@mysten/sui/transactions';
 import { fromBase64, toBase64 } from '@mysten/sui/utils';
@@ -22,11 +23,18 @@ export function forgetGuest() {
   window.localStorage.removeItem(KEY);
 }
 
+/** Whoever signs: a guest key or a connected wallet. */
+export type Player = { kind: 'guest' | 'wallet'; address: string; sign: (bytes: Uint8Array) => Promise<string> };
+
+export function guestPlayer(kp: Ed25519Keypair): Player {
+  return { kind: 'guest', address: kp.toSuiAddress(), sign: async (bytes) => (await kp.signTransaction(bytes)).signature };
+}
+
 export type ExecResult = { digest: string };
 
 /** Build the kind locally, get the sponsor to wrap and sign it, sign as the player, execute. */
-export async function executeSponsored(client: Client, signer: Ed25519Keypair, tx: Transaction): Promise<ExecResult> {
-  const sender = signer.toSuiAddress();
+export async function executeSponsored(client: Client, player: Player, tx: Transaction): Promise<ExecResult> {
+  const sender = player.address;
   tx.setSender(sender);
   const kind = await tx.build({ client, onlyTransactionKind: true }).catch((e: Error) => {
     throw new Error(explainAbort(e.message));
@@ -39,7 +47,10 @@ export async function executeSponsored(client: Client, signer: Ed25519Keypair, t
   const body = (await r.json()) as { bytes?: string; sponsorSignature?: string; error?: string };
   if (!r.ok || !body.bytes || !body.sponsorSignature) throw new Error(explainAbort(body.error ?? `sponsor failed (${r.status})`));
   const bytes = fromBase64(body.bytes);
-  const { signature } = await signer.signTransaction(bytes);
+  const signature = await player.sign(bytes).catch((e: Error) => {
+    if (/reject|denied|declin|cancel|closed/i.test(e.message)) throw new Error('You declined it in your wallet. Nothing was sent.');
+    throw e;
+  });
   const res = await client.core.executeTransaction({
     transaction: bytes,
     signatures: [signature, body.sponsorSignature],
