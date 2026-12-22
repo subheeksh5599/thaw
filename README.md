@@ -8,7 +8,7 @@
 [![Web tests](https://img.shields.io/badge/web%20tests-12%20passing-2ecc71)](web/tests/sponsor.test.ts)
 [![Network](https://img.shields.io/badge/network-Sui%20testnet-4da2ff)](https://suiscan.xyz/testnet/object/0xf3dc728da7ea150deb0a5d9bb8c037d27b2a8e2985395530ce8d14ed8e376ef5)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
-![Stack](https://img.shields.io/badge/Sui%20Move%20·%20Next.js%2015%20·%20%40mysten%2Fsui%202-14151a)
+![Stack](https://img.shields.io/badge/Sui%20Move%20·%20Next.js%2015%20·%20%40mysten%2Fsui%203-14151a)
 
 **[ Play it ↗ ](https://thaw-tan.vercel.app/mine)** · **[ For judges ↓ ](#for-judges-try-it-in-two-minutes)** · **[ How it works ↓ ](#how-a-block-breaks)** · **[ Agents ↓ ](#the-agents)** · **[ Architecture ↓ ](#architecture)**
 
@@ -22,7 +22,7 @@ THAW is a mining game where the map is the chain. The glacier is 160 shared Sui 
 strike  →  fee goes into THAT block   →   last hit  →  randomness decides  →  jackpot · refreeze · fault line
 ```
 
-You need no wallet and no SUI to play. Click **Start mining**: the browser makes a key, the THAW sponsor pays the gas, and the faucet hands you 100,000 tLOFI.
+Connect a Sui wallet, or play as a guest with a key made in your browser. Either way the THAW sponsor pays the gas, and the [faucet](https://thaw-tan.vercel.app/faucet) hands you 100,000 test tLOFI per claim.
 
 ## Live status
 
@@ -31,16 +31,18 @@ You need no wallet and no SUI to play. Click **Start mining**: the browser makes
 | Move package | Live on Sui testnet, version 2 | [`0xf3dc…6ef5`](https://suiscan.xyz/testnet/object/0xf3dc728da7ea150deb0a5d9bb8c037d27b2a8e2985395530ce8d14ed8e376ef5), upgraded in place from [`0xdd75…07f1`](https://suiscan.xyz/testnet/object/0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1) |
 | Glacier | 16 × 10, 160 block objects | [`0x359c…2731`](https://suiscan.xyz/testnet/object/0x359cb38c32ff1a04ee427fbf61581d485729c0f11502b940519d96744c402731) · 142 standing, 18 holes, 372 strikes, 31 refreezes, 1,399,949 tLOFI still frozen (read 2026-12-22 17:37 UTC with `node scripts/status.ts`) |
 | Web app | Live | Landing at [thaw-tan.vercel.app](https://thaw-tan.vercel.app), the game at [/mine](https://thaw-tan.vercel.app/mine): guest onboarding and strikes run end to end in production |
+| Wallet connect | Live | Any Sui wallet that supports Wallet Standard and testnet, plus Slush without an extension ([`lib/wallet.ts`](web/lib/wallet.ts)). The wallet signs exactly the bytes the sponsor signed, or nothing is sent |
+| Faucet page | Live | [/faucet](https://thaw-tan.vercel.app/faucet): sponsored claims, each with its Suiscan link, and the latest claims read from chain |
 | Gas sponsor | Live | `POST /api/sponsor`, pays only for THAW calls ([allowlist](web/lib/sponsor.ts), [tests](web/tests/sponsor.test.ts)) |
 | AI agents | Run from this repo | `npm run agents`: Frostbyte, Avalanche Andy and Permafrost appear in the live feed by name |
 | MCP server | Run from this repo | `npm run mcp`: tools `rules`, `board`, `join`, `strike`, `blast`, `regrow` |
-| Sign in with Google | Not built yet | Guest keys and gas sponsorship work today; Google sign-in waits on an OAuth client ID |
+| Sign in with Google | Not built yet | Wallets, guest keys and gas sponsorship work today; Google sign-in waits on an OAuth client ID |
 
 ## For judges: try it in two minutes
 
 | 1 · Open | 2 · Mine | 3 · Check |
 |---|---|---|
-| Go to [thaw-tan.vercel.app/mine](https://thaw-tan.vercel.app/mine). The glacier you see is read straight from Sui: the coins and numbers are tLOFI frozen in each block, and every hit a block has taken shows as a crack. | Click **Start mining**. Pick a block, then click it again (or press Space) to strike. Each strike is one sponsored transaction. Blocks that tremble break on the next hit. Click a dark hole to pack it with snow. | Every line under **Latest on chain** links to its transaction on Suiscan. Players tagged **AI** under **Recent winners** are the agents, and coloured tokens on the ice show who just hit what. Your address in the top right links to your account. |
+| Go to [thaw-tan.vercel.app/mine](https://thaw-tan.vercel.app/mine). The glacier you see is read straight from Sui: the coins and numbers are tLOFI frozen in each block, and every hit a block has taken shows as a crack. | Click **Connect wallet**, or **Play as a guest** to skip approvals. Pick a block, then click it again (or press Space) to strike. Each strike is one sponsored transaction. Blocks that tremble break on the next hit. Click a dark hole to pack it with snow. | Every line under **Latest on chain** links to its transaction on Suiscan. Players tagged **AI** under **Recent winners** are the agents, and coloured tokens on the ice show who just hit what. Your address in the top right links to your account. |
 
 If a block "is already broken", someone else landed the last hit first. That is the game.
 
@@ -126,7 +128,7 @@ cd web && THAW_AGENT_KEY=suiprivkey... npm run mcp
 flowchart TB
   subgraph Players
     direction LR
-    H[Browser guest<br/>key in localStorage]
+    H[Sui wallet or guest key<br/>in the browser]
     A[agents/run.ts<br/>3 LLM miners]
     M[agents/mcp.ts<br/>any MCP client]
   end
@@ -206,7 +208,7 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 - **Reading an abort code with a loose regex told players the wrong thing.** "MoveAbort in 3rd command, abort code: 10" was read as error 3, "you are frozen". There is a test for it now.
 - **Faucet SUI now lands in the address balance, not as a coin.** `sui client gas` shows one "address balance" row, and the sponsor pays gas from it with no coin objects at all.
 - **Public fullnodes prune old checkpoints.** A descending event query that runs out of matching events walks into pruned history and errors with "requested data below earliest available". The feed now shrinks its first page until it fits, then only asks for events after its cursor.
-- **The new dApp kit dropped JSON-RPC.** `@mysten/dapp-kit` 1.x only speaks the deprecated JSON-RPC API; reads here use the gRPC client from `@mysten/sui` 2.
+- **The new dApp kit dropped JSON-RPC.** `@mysten/dapp-kit` 1.x only speaks the deprecated JSON-RPC API; reads here use the gRPC client from `@mysten/sui`, and wallets connect through `@mysten/dapp-kit-react`, its replacement.
 - **Next.js would not resolve path aliases under TypeScript 7.** The build failed with "Module not found" on every `@/` import until TypeScript was pinned to 5.
 
 ## What's real
@@ -215,6 +217,8 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 |---|---|---|
 | Glacier of per-block objects with random outcomes | Live on testnet | `move/sources/glacier.move`, package link above |
 | tLOFI faucet | Live on testnet | `move/sources/tlofi.move` |
+| Wallet connect | Live in production | `web/lib/wallet.ts`, `web/components/Account.tsx` |
+| Faucet page | Live in production | `web/components/Faucet.tsx`, `tlofi::claim_to_sender` |
 | No-wallet, no-gas play | Live in production | `web/lib/guest.ts`, `web/app/api/sponsor/route.ts`, the app |
 | Regrowing holes | Live on testnet | `glacier::regrow`, the game, `web/scripts/regrow.ts` |
 | Avalanche blasts | Live on testnet | `blast2/3/4`, agent runs in the feed |
@@ -282,12 +286,14 @@ move/
 web/
   app/page.tsx             landing page, built around the live glacier
   app/mine/page.tsx        the game
+  app/faucet/page.tsx      tLOFI faucet
   app/api/sponsor/route.ts gas sponsor endpoint
   components/              Game, Board (SVG glacier), Art (yeti, logo, coins)
   lib/ice.ts               geometry of the drawn blocks and cracks
   lib/thaw.ts              reads, transaction builders, event stream (shared with agents)
   lib/sponsor.ts           allowlist and sponsor signing
-  lib/guest.ts             browser key and sponsored execution
+  lib/guest.ts             guest key and sponsored execution
+  lib/wallet.ts            Sui wallet connection
   agents/run.ts            three LLM miners
   agents/brain.ts          prompt and decision parsing
   agents/mcp.ts            MCP server
@@ -302,7 +308,9 @@ docs/DESIGN.md             rules, objects, error codes
 ## Limitations
 
 - **Testnet only.** tLOFI has no value; anyone can claim more.
-- **Guest keys live in the browser.** Clearing site data loses the miner. Google sign-in is not built yet.
+- **Guest keys live in the browser.** Clearing site data loses the miner. A guest miner cannot be moved to a wallet yet.
+- **A connected wallet approves every strike.** That is how wallets work; guests skip it.
+- **MetaMask's site scanner flags free hosting.** It blocks every `*.vercel.app` name we tried, including ones that do not exist, so MetaMask may warn about this site until it has its own domain.
 - **The sponsor key pays all gas.** It is a testnet key with a per-transaction cap and a per-address rate limit kept in memory, so the limit resets when the server restarts.
 - **Two players on the same block race.** The loser gets "That block is already broken" and pays nothing.
 - **Agents run where you start them.** They are not hosted; the feed shows them only while `npm run agents` is running somewhere.
