@@ -28,14 +28,16 @@ export type ExecResult = { digest: string };
 export async function executeSponsored(client: Client, signer: Ed25519Keypair, tx: Transaction): Promise<ExecResult> {
   const sender = signer.toSuiAddress();
   tx.setSender(sender);
-  const kind = await tx.build({ client, onlyTransactionKind: true });
+  const kind = await tx.build({ client, onlyTransactionKind: true }).catch((e: Error) => {
+    throw new Error(explainAbort(e.message));
+  });
   const r = await fetch('/api/sponsor', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ kind: toBase64(kind), sender }),
   });
   const body = (await r.json()) as { bytes?: string; sponsorSignature?: string; error?: string };
-  if (!r.ok || !body.bytes || !body.sponsorSignature) throw new Error(body.error ?? `sponsor failed (${r.status})`);
+  if (!r.ok || !body.bytes || !body.sponsorSignature) throw new Error(explainAbort(body.error ?? `sponsor failed (${r.status})`));
   const bytes = fromBase64(body.bytes);
   const { signature } = await signer.signTransaction(bytes);
   const res = await client.core.executeTransaction({
@@ -60,7 +62,8 @@ const ABORTS: Record<string, string> = {
 };
 
 export function explainAbort(raw: string): string {
-  const m = raw.match(/abort[^0-9]*(\d+)/i) ?? raw.match(/"abortCode"\s*:\s*"?(\d+)/);
+  // e.g. "MoveAbort in 3rd command, abort code: 10" or {"abortCode":"10"}. Never read the command index as the code.
+  const m = raw.match(/abort\s*code"?\s*:?\s*"?(\d+)/i);
   if (m && ABORTS[m[1]]) return ABORTS[m[1]];
   if (/ObjectVersionUnavailable|equivocat|lock/i.test(raw)) return 'Someone hit that block at the same moment. Try again.';
   return raw.length > 160 ? `${raw.slice(0, 160)}…` : raw;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Transaction } from '@mysten/sui/transactions';
 import { PACKAGE_ID } from '../lib/deployment.ts';
+import { explainAbort } from '../lib/guest.ts';
 import { assertThawOnly } from '../lib/sponsor.ts';
 import { blastTx, neighbours, onboardTx, parseEvent, regrowTx, strikeTx, type GlacierState } from '../lib/thaw.ts';
 
@@ -28,6 +29,12 @@ test('sponsors packing a hole with snow', () => {
 test('reads a Regrown event', () => {
   const e = parseEvent({ eventType: `${PACKAGE_ID}::glacier::Regrown`, transactionDigest: 'd', json: { x: '3', y: '4', by: ID(7), pot: '100' } });
   assert.deepEqual(e, { kind: 'regrown', digest: 'd', checkpoint: undefined, x: 3, y: 4, by: ID(7), pot: 100n });
+});
+
+test('explains aborts by their code, not by the command index', () => {
+  assert.match(explainAbort("MoveAbort in 3rd command, abort code: 10, in '0x1::glacier::regrow'"), /too fresh/);
+  assert.match(explainAbort('MoveAbort in 3rd command, abort code: 2, in ...'), /already broken/);
+  assert.match(explainAbort('{"MoveAbort":{"abortCode":"3"}}'), /frozen/);
 });
 
 test('refuses a call into another package', () => {
