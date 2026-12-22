@@ -198,7 +198,20 @@ export function blastTx(charge: Charge, targets: Block[], minerId: string) {
   return tx;
 }
 
+/** A bare glacier to draw while the chain is loading: right shape, no numbers. */
+export function blankGlacier(width = 16, height = 10): GlacierState {
+  const blocks = Array.from({ length: width * height }, (_, i) => ({
+    id: `blank-${i}`, x: i % width, y: Math.floor(i / width), hp: 1, maxHp: 1, pot: 0n, broken: false, strikes: 0, refreezes: 0, fee: 0n, version: '0',
+  }));
+  return { width, height, fee: 0n, blocks };
+}
+
 // === Events ===
+
+/** Unique per event: one transaction can break several blocks or seed many. */
+export function eventKey(e: GameEvent) {
+  return `${e.digest}:${e.kind}:${e.kind === 'seeded' ? e.block : `${e.x},${e.y}`}`;
+}
 
 export function parseEvent(e: { eventType: string; json?: unknown; transactionDigest: string; checkpoint?: unknown }): GameEvent | null {
   const j = (e.json ?? {}) as Record<string, unknown>;
@@ -258,9 +271,8 @@ export class EventStream {
     const r = await this.client.core.listEvents({ filter, limit: 50, after: this.cursor });
     if (r.events.length) {
       const fresh = r.events.map(parseEvent).filter((e): e is GameEvent => e !== null).reverse();
-      const key = (e: GameEvent) => `${e.digest}:${e.kind}:${'x' in e ? `${e.x},${e.y}` : ''}`;
-      const have = new Set(this.events.map(key));
-      this.events = [...fresh.filter((e) => !have.has(key(e))), ...this.events].slice(0, this.keep);
+      const have = new Set(this.events.map(eventKey));
+      this.events = [...fresh.filter((e) => !have.has(eventKey(e))), ...this.events].slice(0, this.keep);
       this.cursor = r.endCursor ?? this.cursor;
     }
     return this.events;

@@ -1,15 +1,21 @@
-import type { Metadata } from 'next';
-import { Inter, Unbounded } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import { Figtree, Titan_One } from 'next/font/google';
 import './globals.css';
 
-const display = Unbounded({ subsets: ['latin'], weight: ['500', '700'], variable: '--font-display' });
-const body = Inter({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-body' });
+const display = Titan_One({ subsets: ['latin'], weight: '400', variable: '--font-display' });
+const body = Figtree({ subsets: ['latin'], variable: '--font-body' });
+
+const title = 'THAW: mine the glacier with Lofi the Yeti';
+const description = 'A live mining game on Sui. Every ice block is its own object, and on-chain randomness decides what the last hit wins.';
 
 export const metadata: Metadata = {
-  title: 'THAW · a live glacier on Sui',
-  description:
-    'Every ice block is its own Sui object. Humans and AI agents mine it at the same time. What is inside is decided by on-chain randomness the moment it breaks.',
+  metadataBase: new URL('https://thaw-tan.vercel.app'),
+  title,
+  description,
+  openGraph: { title, description, type: 'website' },
+  twitter: { card: 'summary_large_image', title, description },
 };
+export const viewport: Viewport = { themeColor: '#bfe6fa' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

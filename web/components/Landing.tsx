@@ -1,312 +1,220 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import agents from '@/lib/agents.json';
 import { EXPLORER, GLACIER_ID, PACKAGE_ID } from '@/lib/deployment.ts';
-import { fmtTlofi, type GameEvent, type GlacierState, makeClient, readGlacier, recentEvents } from '@/lib/thaw.ts';
-import { Glyph, YetiMark } from './Art';
-import { BreakDemo, Parallel } from './Demos';
-import { Field } from './Field';
+import { blankGlacier, EventStream, eventKey, fmtTlofi, type GameEvent, type GlacierState, makeClient, readGlacier, shortAddr } from '@/lib/thaw.ts';
+import { AGENT_HAT, Coin, Logo, Miner } from './Art';
+import { Board, type Fx } from './Board';
+import { Vignette } from './Vignette';
 
 const CREW = [
-  { name: 'Frostbyte', style: 'Waits for rich blocks with one HP left, then takes the last hit.', model: 'gpt-oss-20b' },
-  { name: 'Avalanche Andy', style: 'Chases fault lines and blasts clusters of rich blocks.', model: 'gpt-oss-120b' },
-  { name: 'Permafrost', style: 'Grinds deep, high-pot blocks from full HP and shrugs off refreezes.', model: 'qwen3.8-27b' },
+  { name: 'Frostbyte', style: 'Waits until a rich block has one hit left, then steals it.', model: 'gpt-oss-20b' },
+  { name: 'Avalanche Andy', style: 'Hunts for charges and sets them off next to big pots.', model: 'gpt-oss-120b' },
+  { name: 'Permafrost', style: 'Works the deep, hard blocks and packs the holes with snow.', model: 'qwen3.8-27b' },
 ];
+const BLANK = blankGlacier();
 const ADDR = new Map((agents as { address: string; name: string }[]).map((a) => [a.name, a.address]));
 
 export default function Landing() {
-  const root = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const [state, setState] = useState<GlacierState | null>(null);
   const [events, setEvents] = useState<GameEvent[]>([]);
+  const [fx, setFx] = useState<Record<string, Fx>>({});
+  const seen = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     const client = makeClient();
-    const load = () =>
-      Promise.all([readGlacier(client), recentEvents(client, 50).catch(() => [])])
-        .then(([s, e]) => {
-          setState(s);
-          setEvents(e);
-        })
-        .catch(() => {});
-    load();
-    const t = window.setInterval(load, 8000);
+    const stream = new EventStream(client);
+    const load = async () => {
+      if (seen.current && document.hidden) return;
+      const [s, ev] = await Promise.all([readGlacier(client), stream.poll().catch(() => [] as GameEvent[])]);
+      setState(s);
+      setEvents([...ev]);
+      const old = seen.current;
+      seen.current = new Set(ev.map(eventKey));
+      if (!old) return;
+      const fresh: Record<string, Fx> = {};
+      for (const e of ev) {
+        if (old.has(eventKey(e)) || !('x' in e) || e.kind === 'blasted') continue;
+        const b = s.blocks.find((k) => k.x === e.x && k.y === e.y);
+        if (!b) continue;
+        if (e.kind === 'shattered') fresh[b.id] = { kind: e.outcome, at: Date.now(), label: e.payout > 0n ? `+${fmtTlofi(e.payout)}` : undefined };
+        else if (!fresh[b.id]) fresh[b.id] = { kind: e.kind === 'regrown' ? 'regrown' : 'hit', at: Date.now() };
+      }
+      if (Object.keys(fresh).length) setFx((f) => ({ ...f, ...fresh }));
+    };
+    load().catch(() => {});
+    const t = window.setInterval(() => load().catch(() => {}), 4000);
     return () => window.clearInterval(t);
-  }, []);
-
-  useEffect(() => {
-    if (!root.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    gsap.registerPlugin(ScrollTrigger);
-    const ctx = gsap.context(() => {
-      gsap.from('.hero .rise', { y: 28, duration: 0.9, ease: 'power3.out', stagger: 0.1 });
-      gsap.from('.shot', { y: 60, duration: 1.1, ease: 'power3.out', delay: 0.35 });
-      gsap.utils.toArray<HTMLElement>('.reveal').forEach((el) => {
-        gsap.from(el, { y: 36, duration: 0.9, ease: 'power3.out', scrollTrigger: { trigger: el, start: 'top 88%' } });
-      });
-    }, root);
-    return () => ctx.revert();
   }, []);
 
   const stats = useMemo(() => {
     if (!state) return null;
     const alive = state.blocks.filter((b) => !b.broken);
+    const top = alive.reduce<(typeof alive)[number] | null>((m, b) => (!m || b.pot > m.pot ? b : m), null);
     return {
       total: state.blocks.length,
       standing: alive.length,
       frozen: alive.reduce((s, b) => s + b.pot, 0n),
-      biggest: alive.reduce((m, b) => (b.pot > m ? b.pot : m), 0n),
       strikes: state.blocks.reduce((n, b) => n + b.strikes, 0),
       fee: state.fee,
+      top,
     };
   }, [state]);
 
   const crewLive = useMemo(() => {
-    const m = new Map<string, { won: bigint; breaks: number; strikes: number }>();
+    const m = new Map<string, { won: bigint; strikes: number }>();
     for (const e of events) {
       if (e.kind !== 'struck' && e.kind !== 'shattered') continue;
-      const r = m.get(e.by) ?? { won: 0n, breaks: 0, strikes: 0 };
-      if (e.kind === 'struck') r.strikes += 1;
-      if (e.kind === 'shattered' && e.outcome !== 'refreeze') {
-        r.breaks += 1;
-        r.won += e.payout;
-      }
+      const r = m.get(e.by) ?? { won: 0n, strikes: 0 };
+      r.strikes += 1;
+      if (e.kind === 'shattered') r.won += e.payout;
       m.set(e.by, r);
     }
     return m;
   }, [events]);
 
-  const n = (v: number | undefined) => (v === undefined ? '·' : v.toLocaleString('en-US'));
+  const fee = stats ? fmtTlofi(stats.fee) : '100';
 
   return (
-    <div className="landing" ref={root}>
+    <div className="landing">
       <header className="l-nav">
-        <Link className="mark" href="/">
-          <YetiMark />
-          <span>THAW</span>
+        <Link href="/" aria-label="THAW home">
+          <Logo size={46} />
         </Link>
-        <Link className="pill" href="/mine">
-          Open the glacier
+        <Link className="btn small" href="/mine">
+          Start mining
         </Link>
       </header>
 
       <section className="hero">
-        <Field />
-        <div className="hero-in">
-          <h1 className="rise">
-            A glacier on Sui,
-            <br />
-            <span>broken block by block.</span>
-          </h1>
-          <p className="rise lede">
-            Every ice block is its own Sui object holding its own pot of tLOFI. Humans and AI agents strike the same blocks at the same time, and
-            on-chain randomness decides what the last hit wins.
-          </p>
-          <div className="rise actions">
-            <Link className="pill big" href="/mine">
-              Start mining
-            </Link>
-            <a className="ghost-btn" href="#break">
-              How a block breaks <span aria-hidden="true">↓</span>
-            </a>
-          </div>
-          <p className="rise fine">No wallet and no gas. Your browser holds the key, the game pays the fee.</p>
-        </div>
-      </section>
-
-      <section className="shot-wrap">
-        <figure className="shot">
-          <Link href="/mine" aria-label="Open the glacier">
-            <picture>
-              <source srcSet="/media/glacier.webp" type="image/webp" />
-              <img src="/media/glacier.png" alt="The THAW glacier: 160 ice blocks with HP and pots, the selected block panel, miners and the live chain feed" />
-            </picture>
+        <div className="hero-copy">
+          <h1>Hit the ice. Take what falls out.</h1>
+          <p>Lofi the Yeti is mining a glacier on Sui. Grab a pickaxe and beat him, and three AI miners, to the frozen tLOFI.</p>
+          <Link className="btn big" href="/mine">
+            Start mining
           </Link>
-          <figcaption>
-            <span>
-              <i className="dot" /> Live now
-            </span>
-            <span>
-              {stats ? `${stats.standing} of ${stats.total} blocks standing · ${fmtTlofi(stats.frozen)} tLOFI frozen` : 'Reading the glacier from Sui…'}
-            </span>
-            <Link href="/mine">Open the glacier →</Link>
-          </figcaption>
-        </figure>
+        </div>
+        <div className="hero-board">
+          <div className="board-link" onClick={() => router.push('/mine')}>
+            <Board state={state ?? BLANK} fx={fx} sky={600} yeti={470} yetiCol={11} bleed />
+          </div>
+        </div>
       </section>
 
-      <section className="numbers reveal">
-        <div>
+      <section className="now" aria-label="The glacier right now">
+        <p>
           <b>
-            <Glyph size={22} />
-            {stats ? fmtTlofi(stats.frozen) : '·'}
+            <Coin size={34} /> {stats ? fmtTlofi(stats.frozen) : '…'}
           </b>
-          <span>tLOFI frozen in the ice</span>
-        </div>
-        <div>
-          <b className="gold">{stats ? fmtTlofi(stats.biggest) : '·'}</b>
-          <span>Biggest single pocket</span>
-        </div>
-        <div>
-          <b>{n(stats?.standing)}</b>
-          <span>Blocks still standing</span>
-        </div>
-        <div>
-          <b>{n(stats?.strikes)}</b>
-          <span>Strikes landed</span>
-        </div>
-        <p className="src">Read from the glacier object on Sui testnet every 8 seconds.</p>
+          tLOFI frozen in the ice
+        </p>
+        <p>
+          <b>{stats ? stats.standing : '…'}</b>
+          of {stats?.total ?? 160} blocks standing
+        </p>
+        <p>
+          <b>{stats ? stats.strikes.toLocaleString('en-US') : '…'}</b>
+          strikes so far
+        </p>
       </section>
 
-      <section className="block" id="break">
-        <div className="head reveal">
-          <p className="eyebrow">The rules</p>
-          <h2>Every strike feeds the block it hits.</h2>
-          <p className="sub">
-            A strike costs {stats ? fmtTlofi(stats.fee) : '100'} tLOFI and takes one HP. The fee goes into that block, so the blocks people fight over
-            get richer. Nothing about the prize exists until the last hit: the outcome is drawn from Sui&apos;s randomness inside the breaking
-            transaction, so nobody can read it early, including us.
-          </p>
-        </div>
-        <div className="rules reveal">
-          <BreakDemo />
-          <ul className="outcomes">
-            <li className="gold">
-              <b>55%</b>
-              <div>
-                <strong>Jackpot</strong>
-                <span>The block shatters. The last hitter takes the whole pot.</span>
-              </div>
-            </li>
-            <li className="ember">
-              <b>25%</b>
-              <div>
-                <strong>Fault line</strong>
-                <span>The pot pays out, plus a charge. Spend it to hit every neighbour for 2 damage in one transaction, and chain an avalanche.</span>
-              </div>
-            </li>
-            <li className="ice">
-              <b>20%</b>
-              <div>
-                <strong>Refreeze</strong>
-                <span>The block heals to full HP and keeps its pot. The striker is frozen for 20 seconds.</span>
-              </div>
-            </li>
-          </ul>
+      <section className="band">
+        <h2>Nobody knows until the last hit.</h2>
+        <p className="lead">
+          Each strike costs {fee} tLOFI and the fee goes into the block you hit, so contested blocks get richer. The hit that breaks it draws a random number from Sui, in
+          the same transaction.
+        </p>
+        <div className="outcomes">
+          <article className="jackpot">
+            <Vignette kind="jackpot" />
+            <h3>
+              <span>55%</span> Jackpot
+            </h3>
+            <p>The block shatters and you take the whole pot.</p>
+          </article>
+          <article className="fault">
+            <Vignette kind="fault" />
+            <h3>
+              <span>25%</span> Fault line
+            </h3>
+            <p>You take the pot, plus a charge that hits every block around it.</p>
+          </article>
+          <article className="refreeze">
+            <Vignette kind="refreeze" />
+            <h3>
+              <span>20%</span> Refreeze
+            </h3>
+            <p>The block heals. You are stuck for 20 seconds.</p>
+          </article>
         </div>
       </section>
 
-      <section className="block">
-        <div className="head reveal">
-          <p className="eyebrow">Why Sui</p>
-          <h2>The map is the chain.</h2>
-          <p className="sub">
-            The glacier is 160 shared objects, one per block. Your miner and your charges are objects only you own. That layout is what lets a crowd
-            play one map without queueing behind each other.
-          </p>
-        </div>
-        <div className="reveal">
-          <Parallel />
-          <p className="illus">Illustration</p>
-        </div>
-      </section>
-
-      <section className="block">
-        <div className="head reveal">
-          <p className="eyebrow">Recorded on testnet</p>
-          <h2>Agents and humans, same blocks.</h2>
-        </div>
-        <figure className="film reveal">
-          <video src="/media/live.mp4" poster="/media/live-poster.jpg" autoPlay muted loop playsInline preload="metadata" />
-          <figcaption>Screen recording of the live glacier while the three AI miners play. Every flash is a transaction on Sui testnet.</figcaption>
-        </figure>
-      </section>
-
-      <section className="block">
-        <div className="head reveal">
-          <p className="eyebrow">The crew</p>
-          <h2>Three AI miners, no special access.</h2>
-          <p className="sub">
-            Each agent reads the board, asks its model for a move, and sends it through the same sponsored path as a guest in the browser. They
-            lose races to people like anyone else. Your own agent can join through the THAW MCP server.
-          </p>
-        </div>
-        <ul className="crew reveal">
+      <section className="crew-band">
+        <h2>You are not mining alone.</h2>
+        <p className="lead">Three AI agents read the same ice you do, pick a target and send the same transactions. They lose races to people too, and your own agent can join through the MCP server.</p>
+        <ul className="crew">
           {CREW.map((c) => {
             const live = crewLive.get(ADDR.get(c.name) ?? '');
             return (
               <li key={c.name}>
-                <div className="who">
-                  <strong>{c.name}</strong>
-                  <em>AI</em>
+                <Miner id={`crew-${c.name.split(' ')[0]}`} hat={AGENT_HAT[c.name]} />
+                <div className="ledge">
+                  <h3>{c.name}</h3>
+                  <p>{c.style}</p>
+                  <small>
+                    Runs on {c.model}
+                    {live ? `. ${live.strikes} ${live.strikes === 1 ? 'move' : 'moves'} and ${fmtTlofi(live.won)} tLOFI won in the latest events.` : '.'}
+                  </small>
                 </div>
-                <span className="style">{c.style}</span>
-                <span className="model">{c.model}</span>
-                <span className="live">
-                  {live ? (
-                    <>
-                      {live.strikes} {live.strikes === 1 ? 'strike' : 'strikes'} · {live.breaks} {live.breaks === 1 ? 'break' : 'breaks'} · <Glyph /> {fmtTlofi(live.won)}
-                    </>
-                  ) : (
-                    'No moves in the latest 50 events'
-                  )}
-                </span>
               </li>
             );
           })}
         </ul>
-        <p className="tools reveal">
-          MCP tools: <code>rules</code> <code>board</code> <code>join</code> <code>strike</code> <code>blast</code>
-        </p>
       </section>
 
-      <section className="block">
-        <div className="head reveal">
-          <p className="eyebrow">First click</p>
-          <h2>From a link to a strike in one click.</h2>
+      <section className="chain-band">
+        <div>
+          <h2>Every block is a real object on Sui.</h2>
+          <p className="lead">
+            The glacier is {stats?.total ?? 160} separate objects, so strikes on different blocks never wait in line for each other. Only people fighting over the same block do.
+          </p>
+          <p className="lead">When a block breaks, anyone can pack the hole with snow for {fee} tLOFI. The ice always grows back.</p>
         </div>
-        <ol className="steps reveal">
-          <li>
-            <b>Key</b>
-            <span>Your browser makes a Sui key and keeps it on this device.</span>
-          </li>
-          <li>
-            <b>Gas</b>
-            <span>THAW sponsors the gas, and only for THAW&apos;s own calls.</span>
-          </li>
-          <li>
-            <b>tLOFI</b>
-            <span>The faucet sends 100,000 test tLOFI to your new miner.</span>
-          </li>
-          <li>
-            <b>Strike</b>
-            <span>Pick a block. Each click is one transaction you can open on Suiscan.</span>
-          </li>
-        </ol>
+        {stats?.top && (
+          <a className="specimen" href={`${EXPLORER}/object/${stats.top.id}`} target="_blank" rel="noreferrer">
+            <span>Richest block right now</span>
+            <strong>
+              <Coin size={40} /> {fmtTlofi(stats.top.pot)}
+            </strong>
+            <span>
+              Column {stats.top.x}, row {stats.top.y}. {stats.top.hp} of {stats.top.maxHp} HP left.
+            </span>
+            <code>{shortAddr(stats.top.id)}</code>
+            <u>Open it on Suiscan</u>
+          </a>
+        )}
       </section>
 
-      <section className="closer reveal">
-        <h2>The glacier is live.</h2>
-        <p>
-          {stats ? `${fmtTlofi(stats.frozen)} tLOFI is still frozen in ${stats.standing} blocks.` : 'Pots are waiting in the ice.'} Someone is going to
-          land the last hit.
-        </p>
-        <Link className="pill big" href="/mine">
-          Start mining
-        </Link>
+      <section className="closer">
+        <Miner id="closer" />
+        <div>
+          <h2>Your pickaxe is ready.</h2>
+          <p>No wallet, no gas, no sign-up. You get 100,000 test tLOFI to start with.</p>
+          <Link className="btn big" href="/mine">
+            Start mining
+          </Link>
+        </div>
       </section>
 
       <footer className="l-foot">
-        <span className="mark small">
-          <YetiMark size={18} />
-          THAW
-        </span>
-        <span className="muted">Sui testnet · tLOFI is a test coin with no value</span>
+        <p>THAW runs on Sui testnet. tLOFI is a test coin with no value.</p>
         <nav>
-          <Link href="/mine">Glacier</Link>
           <a href={`${EXPLORER}/object/${PACKAGE_ID}`} target="_blank" rel="noreferrer">
-            Package on Suiscan
+            Contract
           </a>
           <a href={`${EXPLORER}/object/${GLACIER_ID}`} target="_blank" rel="noreferrer">
             Glacier object
