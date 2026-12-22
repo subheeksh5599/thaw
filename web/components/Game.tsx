@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
+import Link from 'next/link';
 import agents from '@/lib/agents.json';
 import { EXPLORER } from '@/lib/deployment.ts';
-import { createGuest, executeSponsored, loadGuest } from '@/lib/guest.ts';
+import { executeSponsored } from '@/lib/guest.ts';
 import {
   blankGlacier,
   blastTx,
@@ -27,7 +27,8 @@ import {
   strikeTx,
   tlofiBalance,
 } from '@/lib/thaw.ts';
-import { Coin, Logo, Token } from './Art';
+import { SiteNav, usePlayer } from './Account';
+import { Coin, Token } from './Art';
 import { Board, type Fx, type Rival } from './Board';
 
 const AGENTS = new Map((agents as { address: string; name: string }[]).map((a) => [a.address, a.name]));
@@ -43,7 +44,8 @@ const BLANK = blankGlacier();
 export default function Game() {
   const client = useMemo(() => makeClient(), []);
   const stream = useMemo(() => new EventStream(client), [client]);
-  const [guest, setGuest] = useState<Ed25519Keypair | null>(null);
+  const { player, restoring, asGuest } = usePlayer();
+  const [account, setAccount] = useState(false);
   const [state, setState] = useState<GlacierState | null>(null);
   const [events, setEvents] = useState<GameEvent[]>([]);
   const [miner, setMiner] = useState<Miner | null>(null);
@@ -53,20 +55,29 @@ export default function Game() {
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ text: string; tone: Tone } | null>(null);
+  const [toast, setToast] = useState<{ text: string; tone: Tone; tx?: string } | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const [showHow, setShowHow] = useState(false);
   const [live, setLive] = useState<Record<string, Rival & { at: number }>>({});
   const holePick = useRef<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const seen = useRef<Set<string>>(new Set());
   const first = useRef(true);
-  const me = guest?.toSuiAddress();
+  const me = player?.address;
+  const meRef = useRef(me);
+  meRef.current = me;
 
-  useEffect(() => setGuest(loadGuest()), []);
+  // Switching between guest and wallet is switching players: never show one's numbers for the other.
+  useEffect(() => {
+    setMiner(null);
+    setCharges([]);
+    setBalance(0n);
+    setLoaded(null);
+  }, [me]);
 
-  const say = useCallback((text: string, tone: Tone = 'ok') => {
-    setToast({ text, tone });
-    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 4200);
+  const say = useCallback((text: string, tone: Tone = 'ok', tx?: string) => {
+    setToast({ text, tone, tx });
+    window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), tx ? 7000 : 4200);
   }, []);
 
   const refreshBoard = useCallback(async () => {
@@ -98,6 +109,8 @@ export default function Game() {
   const refreshMe = useCallback(async () => {
     if (!me) return;
     const [m, c, bal] = await Promise.all([findMiner(client, me), findCharges(client, me), tlofiBalance(client, me)]);
+    if (meRef.current !== me) return;
+    setLoaded(me);
     setMiner(m);
     setCharges(c);
     setBalance(bal);
@@ -133,27 +146,30 @@ export default function Game() {
   const start = useCallback(async () => {
     setBusy('Making your miner…');
     try {
-      const kp = guest ?? createGuest();
-      setGuest(kp);
-      const m = await findMiner(client, kp.toSuiAddress());
-      await executeSponsored(client, kp, onboardTx(!m));
-      say('Pickaxe ready. You have 100,000 tLOFI.', 'ok');
+      const p = player ?? asGuest();
+      const [m, bal] = await Promise.all([findMiner(client, p.address), tlofiBalance(client, p.address)]);
+      const needs = bal < (state?.fee ?? 1n);
+      if (!m || needs) {
+        const { digest } = await executeSponsored(client, p, onboardTx(!m, needs));
+        await client.core.waitForTransaction({ digest });
+        say(needs ? 'Pickaxe ready. 100,000 tLOFI claimed for you.' : 'Pickaxe ready.', 'ok', digest);
+      }
       setTimeout(() => refreshMe().catch(() => {}), 600);
     } catch (e) {
       say((e as Error).message, 'bad');
     } finally {
       setBusy(null);
     }
-  }, [client, guest, refreshMe, say]);
+  }, [asGuest, client, player, refreshMe, say, state]);
 
   const strike = useCallback(
     async (b: Block) => {
-      if (!guest || !miner || !state) return say('Start mining first.', 'bad');
+      if (!player || !miner || !state) return say('Start mining first.', 'bad');
       if (miner.frozenUntilMs > Date.now()) return say('Frozen. Wait for the thaw.', 'bad');
-      if (balance < state.fee) return say('Out of tLOFI. Claim more.', 'bad');
+      if (balance < state.fee) return say('Out of tLOFI. Get more at the faucet.', 'bad');
       setPending((p) => new Set(p).add(b.id));
       try {
-        const { digest } = await executeSponsored(client, guest, strikeTx(b.id, miner.id, state.fee));
+        const { digest } = await executeSponsored(client, player, strikeTx(b.id, miner.id, state.fee));
         const tx = await client.core.waitForTransaction({ digest, include: { events: true } });
         const evs = (tx.$kind === 'Transaction' ? tx.Transaction.events : []) ?? [];
         const sh = evs.find((e) => e.eventType.endsWith('::Shattered'));
@@ -161,9 +177,9 @@ export default function Game() {
           const j = sh.json as Record<string, string>;
           const out = Number(j.outcome);
           const pay = BigInt(j.payout ?? 0);
-          if (out === 0) say(pay > 0n ? `Jackpot! +${fmtTlofi(pay)} tLOFI` : 'Cracked it. This one was empty.', 'gold');
-          else if (out === 1) say('Refrozen. The block healed and you are stuck for 20 seconds.', 'bad');
-          else say(`Fault line! +${fmtTlofi(pay)} tLOFI and a charge`, 'ember');
+          if (out === 0) say(pay > 0n ? `Jackpot! +${fmtTlofi(pay)} tLOFI` : 'Cracked it. This one was empty.', 'gold', digest);
+          else if (out === 1) say('Refrozen. The block healed and you are stuck for 20 seconds.', 'bad', digest);
+          else say(`Fault line! +${fmtTlofi(pay)} tLOFI and a charge`, 'ember', digest);
         }
       } catch (e) {
         say((e as Error).message, 'bad');
@@ -177,20 +193,20 @@ export default function Game() {
         refreshMe().catch(() => {});
       }
     },
-    [balance, client, guest, miner, refreshBoard, refreshMe, say, state],
+    [balance, client, miner, player, refreshBoard, refreshMe, say, state],
   );
 
   const blast = useCallback(
     async (c: Charge) => {
-      if (!guest || !miner || !state) return;
+      if (!player || !miner || !state) return;
       setBusy('Blasting…');
       try {
-        const { digest } = await executeSponsored(client, guest, blastTx(c, neighbours(state, c.x, c.y), miner.id));
+        const { digest } = await executeSponsored(client, player, blastTx(c, neighbours(state, c.x, c.y), miner.id));
         const tx = await client.core.waitForTransaction({ digest, include: { events: true } });
         const evs = (tx.$kind === 'Transaction' ? tx.Transaction.events : []) ?? [];
         const broke = evs.filter((e) => e.eventType.endsWith('::Shattered'));
         const won = broke.reduce((s, e) => s + BigInt((e.json as Record<string, string>).payout ?? 0), 0n);
-        say(broke.length ? `Avalanche! ${broke.length} ${broke.length === 1 ? 'block' : 'blocks'}, +${fmtTlofi(won)} tLOFI` : 'The blast hit every neighbour.', 'ember');
+        say(broke.length ? `Avalanche! ${broke.length} ${broke.length === 1 ? 'block' : 'blocks'}, +${fmtTlofi(won)} tLOFI` : 'The blast hit every neighbour.', 'ember', digest);
       } catch (e) {
         say((e as Error).message, 'bad');
       } finally {
@@ -199,33 +215,19 @@ export default function Game() {
         refreshMe().catch(() => {});
       }
     },
-    [client, guest, miner, refreshBoard, refreshMe, say, state],
+    [client, miner, player, refreshBoard, refreshMe, say, state],
   );
-
-  const claim = useCallback(async () => {
-    if (!guest) return;
-    setBusy('Claiming…');
-    try {
-      await executeSponsored(client, guest, onboardTx(false));
-      say('+100,000 tLOFI', 'ok');
-    } catch (e) {
-      say((e as Error).message, 'bad');
-    } finally {
-      setBusy(null);
-      refreshMe().catch(() => {});
-    }
-  }, [client, guest, refreshMe, say]);
 
   const regrow = useCallback(
     async (b: Block) => {
-      if (!guest || !miner || !state) return say('Start mining first.', 'bad');
-      if (balance < state.fee) return say('Out of tLOFI. Claim more.', 'bad');
+      if (!player || !miner || !state) return say('Start mining first.', 'bad');
+      if (balance < state.fee) return say('Out of tLOFI. Get more at the faucet.', 'bad');
       setBusy('Packing snow…');
       try {
-        const { digest } = await executeSponsored(client, guest, regrowTx(b.id, state.fee));
+        const { digest } = await executeSponsored(client, player, regrowTx(b.id, state.fee));
         await client.core.waitForTransaction({ digest });
         holePick.current = null;
-        say(`The block is back, with ${fmtTlofi(state.fee)} tLOFI inside.`, 'ok');
+        say(`The block is back, with ${fmtTlofi(state.fee)} tLOFI inside.`, 'ok', digest);
       } catch (e) {
         say((e as Error).message, 'bad');
       } finally {
@@ -234,7 +236,7 @@ export default function Game() {
         refreshMe().catch(() => {});
       }
     },
-    [balance, client, guest, miner, refreshBoard, refreshMe, say, state],
+    [balance, client, miner, player, refreshBoard, refreshMe, say, state],
   );
 
   // First click selects, a click on the selected block strikes it.
@@ -302,38 +304,26 @@ export default function Game() {
     return [...m.entries()].sort((a, b) => (b[1].won > a[1].won ? 1 : -1)).slice(0, 5);
   }, [events]);
 
+  const waiting = restoring || Boolean(me && loaded !== me);
+  const startLabel = busy ?? (waiting ? 'Finding your miner…' : player ? 'Start mining' : 'Play as a guest');
+  const broke = Boolean(miner && state && balance < state.fee);
   const frozenLeft = miner ? Math.max(0, miner.frozenUntilMs - now) : 0;
   const fee = fmtTlofi(state?.fee ?? 0n);
   const strikeLabel =
-    frozenLeft > 0 ? `Frozen for ${Math.ceil(frozenLeft / 1000)}s` : block && pending.has(block.id) ? 'Striking…' : `Strike for ${fee} tLOFI`;
+    frozenLeft > 0 ? `Frozen for ${Math.ceil(frozenLeft / 1000)}s` : block && pending.has(block.id) ? (player?.kind === 'wallet' ? 'Approve it in your wallet…' : 'Striking…') : `Strike for ${fee} tLOFI`;
 
   return (
     <div className="app">
-      <header className="nav">
-        <a href="/" className="home" aria-label="THAW home">
-          <Logo size={42} />
-        </a>
-        <div className="nav-r">
-          <button className="link" onClick={() => setShowHow(true)}>
-            Rules
-          </button>
-          {miner && (
-            <span className="purse" title="Your tLOFI">
-              <Coin size={20} /> {fmtTlofi(balance)}
-            </span>
-          )}
-          {miner && balance < (state?.fee ?? 0n) && (
-            <button className="btn small" onClick={claim} disabled={!!busy}>
-              Claim tLOFI
-            </button>
-          )}
-          {miner && me && (
-            <a className="me" href={`${EXPLORER}/account/${me}`} target="_blank" rel="noreferrer">
-              <Token addr={me} size={26} /> {shortAddr(me)}
-            </a>
-          )}
-        </div>
-      </header>
+      <SiteNav player={player} restoring={restoring} open={account} setOpen={setAccount}>
+        <button className="link" onClick={() => setShowHow(true)}>
+          Rules
+        </button>
+        {miner && (
+          <Link className="purse" href="/faucet" title="Your tLOFI. Get more at the faucet.">
+            <Coin size={20} /> {fmtTlofi(balance)}
+          </Link>
+        )}
+      </SiteNav>
 
       <main className="main">
         <section className="scene">
@@ -387,8 +377,8 @@ export default function Game() {
                     {busy ?? `Pack snow for ${fee} tLOFI`}
                   </button>
                 ) : (
-                  <button className="btn wide" onClick={start} disabled={!!busy}>
-                    {busy ?? 'Start mining'}
+                  <button className="btn wide" onClick={start} disabled={!!busy || waiting}>
+                    {startLabel}
                   </button>
                 )}
               </>
@@ -408,16 +398,28 @@ export default function Game() {
                     {block.hp === 1 ? 'The next hit breaks it' : `${block.hp} hits to break`}
                   </div>
                 )}
-                {miner ? (
+                {broke ? (
+                  <Link className="btn wide" href="/faucet">
+                    Get tLOFI
+                  </Link>
+                ) : miner ? (
                   <button className="btn wide" disabled={!block || frozenLeft > 0 || pending.has(block.id)} onClick={() => block && strike(block)}>
                     {strikeLabel}
                   </button>
                 ) : (
-                  <button className="btn wide" onClick={start} disabled={!!busy}>
-                    {busy ?? 'Start mining'}
+                  <button className="btn wide" onClick={start} disabled={!!busy || waiting}>
+                    {startLabel}
                   </button>
                 )}
-                {!miner && <p className="note">No wallet and no gas. Your browser makes a key and THAW pays the fee.</p>}
+                {!player && !restoring && (
+                  <>
+                    <button className="link center" onClick={() => setAccount(true)}>
+                      Or connect your wallet
+                    </button>
+                    <p className="note">THAW pays the gas either way. A guest key is made in this browser.</p>
+                  </>
+                )}
+                {!miner && !waiting && player?.kind === 'wallet' && <p className="note">{balance >= (state?.fee ?? 1n) ? 'One approval makes your miner.' : 'One approval makes your miner and claims 100,000 tLOFI.'}</p>}
                 {frozenLeft > 0 && <p className="note">You can still pack holes with snow while you wait.</p>}
                 <div className="odds" role="img" aria-label="Odds on the last hit: 55% jackpot, 25% fault line, 20% refreeze">
                   <span className="o-jackpot">
@@ -491,7 +493,16 @@ export default function Game() {
 
       {showHow && <HowTo fee={fee} close={() => setShowHow(false)} />}
       <div className="toasts" aria-live="polite">
-        {toast && <div className={`toast ${toast.tone}`}>{toast.text}</div>}
+        {toast && (
+          <div className={`toast ${toast.tone}`}>
+            {toast.text}
+            {toast.tx && (
+              <a href={`${EXPLORER}/tx/${toast.tx}`} target="_blank" rel="noreferrer">
+                See transaction
+              </a>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

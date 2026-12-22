@@ -389,6 +389,234 @@ button {
   line-height: 1;
 }
 
+/* ---------- header, account ---------- */
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 14px 32px 0;
+}
+
+.nav-r {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-weight: 600;
+}
+
+.link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+
+.link:hover,
+.me:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.me {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+
+.purse,
+.me {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.purse {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 19px;
+}
+
+.links {
+  display: flex;
+  gap: 22px;
+  margin-right: auto;
+  margin-left: 14px;
+  font-weight: 700;
+}
+
+.links a {
+  padding: 10px 0;
+}
+
+.links a:hover,
+.links a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+.link.center {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  text-align: center;
+}
+
+.note {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.note.hot {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffe3d6;
+  color: var(--ink);
+}
+
+.sheet {
+  max-width: 540px;
+  padding: 28px;
+  border: var(--line);
+  border-radius: var(--r);
+  color: var(--ink);
+}
+
+.sheet::backdrop {
+  background: rgb(16 36 58 / 0.55);
+}
+
+.sheet h2 {
+  font-size: 28px;
+}
+
+.sheet ul {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 24px;
+}
+
+.account {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.account section {
+  margin-bottom: 24px;
+}
+
+.account h2 {
+  font-size: 24px;
+}
+
+.account code {
+  display: block;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.account .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.account .row .link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.sheet .wallets {
+  gap: 10px;
+  margin: 14px 0 0;
+}
+
+.wallets button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: var(--line);
+  border-radius: 14px;
+  background: #fff;
+  font-weight: 700;
+}
+
+.wallets button:hover:not(:disabled) {
+  background: var(--sky-2);
+}
+
+.wallets img {
+  border-radius: 8px;
+}
+
+.wallets small {
+  margin-left: auto;
+  font-weight: 500;
+}
+
+/* Two rows on a phone: logo and account, then the links. */
+@media (max-width: 700px) {
+  .nav {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 2px 14px;
+    padding: 12px 16px 0;
+  }
+  .nav-r {
+    display: contents;
+  }
+  .nav::after {
+    content: '';
+    order: 2;
+    flex-basis: 100%;
+  }
+  .nav .home {
+    margin-right: auto;
+  }
+  .nav .word {
+    width: auto;
+    height: 27px;
+  }
+  .nav .me,
+  .nav > .nav-r > .btn {
+    order: 1;
+  }
+  .nav .me > span:last-child {
+    display: none;
+  }
+  .nav > .nav-r > .btn {
+    padding: 0 13px;
+    font-size: 15px;
+  }
+  .links {
+    order: 3;
+    margin: 0;
+  }
+  .nav-r > .link {
+    order: 3;
+    font-weight: 700;
+  }
+  .nav-r > .purse {
+    order: 4;
+    margin-left: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

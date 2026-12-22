@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import agents from '@/lib/agents.json';
 import { EXPLORER, GLACIER_ID, PACKAGE_ID } from '@/lib/deployment.ts';
 import { blankGlacier, EventStream, eventKey, fmtTlofi, type GameEvent, type GlacierState, makeClient, readGlacier, shortAddr } from '@/lib/thaw.ts';
-import { AGENT_HAT, Coin, Logo, Miner } from './Art';
+import { SiteNav, usePlayer } from './Account';
+import { AGENT_HAT, Coin, Miner } from './Art';
 import { Board, type Fx } from './Board';
 import { Vignette } from './Vignette';
 
@@ -20,6 +21,8 @@ const ADDR = new Map((agents as { address: string; name: string }[]).map((a) => 
 
 export default function Landing() {
   const router = useRouter();
+  const { player, restoring } = usePlayer();
+  const [account, setAccount] = useState(false);
   const [state, setState] = useState<GlacierState | null>(null);
   const [events, setEvents] = useState<GameEvent[]>([]);
   const [fx, setFx] = useState<Record<string, Fx>>({});
@@ -81,14 +84,7 @@ export default function Landing() {
 
   return (
     <div className="landing">
-      <header className="l-nav">
-        <Link href="/" aria-label="THAW home">
-          <Logo size={46} />
-        </Link>
-        <Link className="btn small" href="/mine">
-          Start mining
-        </Link>
-      </header>
+      <SiteNav player={player} restoring={restoring} open={account} setOpen={setAccount} />
 
       <section className="hero">
         <div className="hero-copy">
@@ -203,7 +199,7 @@ export default function Landing() {
         <Miner id="closer" />
         <div>
           <h2>Your pickaxe is ready.</h2>
-          <p>No wallet, no gas, no sign-up. You get 100,000 test tLOFI to start with.</p>
+          <p>Connect a Sui wallet or play as a guest. THAW pays the gas, and you start with 100,000 test tLOFI.</p>
           <Link className="btn big" href="/mine">
             Start mining
           </Link>
@@ -213,6 +209,7 @@ export default function Landing() {
       <footer className="l-foot">
         <p>THAW runs on Sui testnet. tLOFI is a test coin with no value.</p>
         <nav>
+          <Link href="/faucet">Faucet</Link>
           <a href={`${EXPLORER}/object/${PACKAGE_ID}`} target="_blank" rel="noreferrer">
             Contract
           </a>

@@ -4,14 +4,12 @@
   background: var(--sky-2);
 }
 
-.l-nav {
+.landing .nav {
   position: absolute;
   inset: 0 0 auto;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px var(--pad);
+  max-width: none;
+  padding: 18px var(--pad) 0;
 }
 
 .hero {
@@ -284,7 +282,7 @@
   .hero-copy {
     position: static;
     width: auto;
-    padding: 104px var(--pad) 0;
+    padding: 136px var(--pad) 0;
   }
   .hero-board .board {
     width: 190%;
