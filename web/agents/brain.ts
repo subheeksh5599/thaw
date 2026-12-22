@@ -35,7 +35,9 @@ export async function think(persona: string, summary: ReturnType<typeof boardSum
   if (!KEY) return null;
   const body = {
     model,
-    max_tokens: 600,
+    // gpt-oss spends tokens on reasoning first; with a small cap the JSON was cut off and rejected
+    max_tokens: 1500,
+    ...(model.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}),
     temperature: 0.7,
     response_format: { type: 'json_object' },
     messages: [
