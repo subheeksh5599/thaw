@@ -19,6 +19,7 @@ import {
   neighbours,
   onboardTx,
   readGlacier,
+  regrowTx,
   strikeTx,
   tlofiBalance,
 } from '../lib/thaw.ts';
@@ -31,6 +32,8 @@ const CREW = [
 ];
 
 const THINK_MS = 12_000;
+// Upkeep is a fixed rule, not a model decision: below this share of standing blocks, Permafrost packs one hole a turn.
+const REGROW_BELOW = 0.8;
 const plans = new Map<string, Decision & { at: number }>();
 const KEYS = new URL('./.keys.json', import.meta.url);
 const PUBLIC = new URL('../lib/agents.json', import.meta.url);
@@ -83,6 +86,17 @@ async function turn(agent: ReturnType<typeof loadCrew>[number], state: GlacierSt
     console.log(`${agent.name}: topped up`);
   }
   if (!miner) return;
+  if (agent.name === 'Permafrost') {
+    const holes = state.blocks.filter((b) => b.broken);
+    if (holes.length > state.blocks.length * (1 - REGROW_BELOW)) {
+      const h = holes[Math.floor(Math.random() * holes.length)];
+      try {
+        console.log(`${agent.name} regrow (${h.x},${h.y}) ${await send(agent.kp, regrowTx(h.id, state.fee))}`);
+      } catch (e) {
+        console.log(`${agent.name}: ${(e as Error).message.slice(0, 120)}`);
+      }
+    }
+  }
   if (miner.frozenUntilMs > Date.now()) return;
   const charges = await findCharges(client, agent.addr);
   // Ask the LLM for a new plan at most every THINK_MS; between plans, keep working the planned block.

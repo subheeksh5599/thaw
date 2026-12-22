@@ -14,6 +14,7 @@ const ALLOWED = new Set([
   'glacier::blast2',
   'glacier::blast3',
   'glacier::blast4',
+  'glacier::regrow',
 ]);
 
 export function loadSponsor(secret = process.env.SPONSOR_SECRET_KEY): Ed25519Keypair {

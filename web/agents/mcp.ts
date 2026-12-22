@@ -2,7 +2,7 @@
 // Gas is paid by the THAW sponsor, so the agent key needs no SUI.
 //
 //   THAW_AGENT_KEY=suiprivkey…  node agents/mcp.ts
-// Gas goes through the hosted sponsor at THAW_URL (default https://thaw.vercel.app), or a local
+// Gas goes through the hosted sponsor at THAW_URL (default https://thaw-tan.vercel.app), or a local
 // SPONSOR_SECRET_KEY if one is set.
 //
 // Without THAW_AGENT_KEY a fresh key is created and printed to stderr once.
@@ -24,6 +24,7 @@ import {
   neighbours,
   onboardTx,
   readGlacier,
+  regrowTx,
   strikeTx,
   tlofiBalance,
   toTlofi,
@@ -59,7 +60,7 @@ async function send(tx: Transaction) {
 
 /** Without a local sponsor key, use the hosted THAW sponsor (same allowlist). */
 async function remoteSponsor(kind: string): Promise<{ bytes: string; sponsorSignature: string }> {
-  const url = `${process.env.THAW_URL ?? 'https://thaw.vercel.app'}/api/sponsor`;
+  const url = `${process.env.THAW_URL ?? 'https://thaw-tan.vercel.app'}/api/sponsor`;
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, sender: me }) });
   const body = (await r.json()) as { bytes?: string; sponsorSignature?: string; error?: string };
   if (!r.ok || !body.bytes || !body.sponsorSignature) throw new Error(body.error ?? `sponsor ${r.status}`);
@@ -75,6 +76,7 @@ server.tool('rules', 'How THAW works and what each outcome pays.', async () =>
 - strike(x,y): costs the strike fee, removes 1 HP, the fee goes into that block's pot.
 - At 0 HP, on-chain randomness decides: 55% jackpot (take the pot), 20% refreeze (block heals, keeps pot, you are frozen 20s), 25% fault line (take the pot and get a charge).
 - blast(x,y): spend a charge found at (x,y) to hit every neighbour for 2 damage in one transaction.
+- regrow(x,y): pay the strike fee into a hole that is at least a minute old. It comes back as a full-HP block with that fee inside. Works while you are frozen.
 Humans and other agents play the same blocks at the same time. Whoever lands the last hit gets the outcome.
 Your address: ${me}`),
 );
@@ -90,6 +92,7 @@ server.tool('board', 'Current glacier: richest blocks, blocks one hit from break
     standing: alive.length,
     richest: [...alive].sort((a, b) => Number(b.pot - a.pot)).slice(0, 15).map(fmt),
     oneHitLeft: alive.filter((b) => b.hp === 1).sort((a, b) => Number(b.pot - a.pot)).slice(0, 15).map(fmt),
+    holes: state.blocks.filter((b) => b.broken).slice(0, 15).map((b) => ({ x: b.x, y: b.y })),
     you: { address: me, tlofi: fmtTlofi(bal), miner, charges },
   });
 });
@@ -113,6 +116,14 @@ server.tool('blast', 'Spend the charge found at (x, y) to hit all its neighbours
   const c = charges.find((k) => k.x === x && k.y === y);
   if (!miner || !c) return text(`You have no charge at (${x},${y}). Your charges: ${JSON.stringify(charges.map((k) => [k.x, k.y]))}`);
   return text(await send(blastTx(c, neighbours(state, c.x, c.y), miner.id)));
+});
+
+server.tool('regrow', 'Pack the hole at (x, y) with snow for the strike fee, so the block comes back.', { x: z.number().int().min(0), y: z.number().int().min(0) }, async ({ x, y }) => {
+  const state = await readGlacier(client);
+  const b = state.blocks.find((k) => k.x === x && k.y === y);
+  if (!b) return text(`No block at (${x},${y}).`);
+  if (!b.broken) return text(`(${x},${y}) is still standing.`);
+  return text(await send(regrowTx(b.id, state.fee)));
 });
 
 await server.connect(new StdioServerTransport());

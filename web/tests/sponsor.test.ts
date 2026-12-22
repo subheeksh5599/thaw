@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { Transaction } from '@mysten/sui/transactions';
 import { PACKAGE_ID } from '../lib/deployment.ts';
 import { assertThawOnly } from '../lib/sponsor.ts';
-import { blastTx, neighbours, onboardTx, strikeTx, type GlacierState } from '../lib/thaw.ts';
+import { blastTx, neighbours, onboardTx, parseEvent, regrowTx, strikeTx, type GlacierState } from '../lib/thaw.ts';
 
 const ID = (n: number) => `0x${n.toString(16).padStart(64, '0')}`;
 
@@ -19,6 +19,15 @@ test('sponsors a strike paid with tLOFI', () => {
 test('sponsors a blast on 2, 3 or 4 neighbours', () => {
   const blocks = [ID(10), ID(11), ID(12), ID(13)].map((id, i) => ({ id, x: i, y: 0 }) as never);
   for (const k of [2, 3, 4]) assert.doesNotThrow(() => assertThawOnly(blastTx({ id: ID(9), x: 0, y: 0 }, blocks.slice(0, k), ID(2))));
+});
+
+test('sponsors packing a hole with snow', () => {
+  assert.doesNotThrow(() => assertThawOnly(regrowTx(ID(1), 100n)));
+});
+
+test('reads a Regrown event', () => {
+  const e = parseEvent({ eventType: `${PACKAGE_ID}::glacier::Regrown`, transactionDigest: 'd', json: { x: '3', y: '4', by: ID(7), pot: '100' } });
+  assert.deepEqual(e, { kind: 'regrown', digest: 'd', checkpoint: undefined, x: 3, y: 4, by: ID(7), pot: 100n });
 });
 
 test('refuses a call into another package', () => {

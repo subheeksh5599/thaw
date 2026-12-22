@@ -1,4 +1,4 @@
-// Drive the THAW MCP server over stdio like a real MCP client would: list tools, join, read board, strike.
+// Drive the THAW MCP server over stdio like a real MCP client would: list tools, join, read board, strike, regrow.
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 
@@ -13,4 +13,6 @@ const board = JSON.parse((await c.callTool({ name: 'board', arguments: {} }) as 
 const t = board.richest[0];
 console.log('richest', t);
 console.log('strike →', out(await c.callTool({ name: 'strike', arguments: { x: t.x, y: t.y } })));
+const hole = board.holes[0];
+if (hole) console.log('regrow', hole, '→', out(await c.callTool({ name: 'regrow', arguments: hole })));
 await c.close();

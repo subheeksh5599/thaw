@@ -47,6 +47,7 @@ export type GameEvent =
   | { kind: 'struck'; digest: string; checkpoint?: string; x: number; y: number; by: string; hpLeft: number; pot: bigint; damage: number }
   | { kind: 'shattered'; digest: string; checkpoint?: string; x: number; y: number; by: string; outcome: Outcome; payout: bigint }
   | { kind: 'blasted'; digest: string; checkpoint?: string; x: number; y: number; by: string; targets: number }
+  | { kind: 'regrown'; digest: string; checkpoint?: string; x: number; y: number; by: string; pot: bigint }
   | { kind: 'seeded'; digest: string; checkpoint?: string; block: string; amount: bigint };
 
 export function makeClient() {
@@ -167,6 +168,14 @@ export function strikeTx(blockId: string, minerId: string, fee: bigint) {
   return tx;
 }
 
+/** Pack a hole with snow: the block returns at full HP with the fee as its first pot. */
+export function regrowTx(blockId: string, fee: bigint) {
+  const tx = new Transaction();
+  const pay = coinWithBalance({ type: COIN_TYPE, balance: fee });
+  tx.moveCall({ target: `${PACKAGE_ID}::glacier::regrow`, arguments: [tx.object(blockId), pay, tx.object.clock()] });
+  return tx;
+}
+
 export function neighbours(state: GlacierState, x: number, y: number): Block[] {
   const at = (cx: number, cy: number) => state.blocks.find((bl) => bl.x === cx && bl.y === cy);
   return [at(x, y - 1), at(x + 1, y), at(x, y + 1), at(x - 1, y)].filter((bl): bl is Block => Boolean(bl));
@@ -202,6 +211,8 @@ export function parseEvent(e: { eventType: string; json?: unknown; transactionDi
       return { kind: 'shattered', ...base, x: n(j.x), y: n(j.y), by: String(j.by), outcome: OUTCOME[n(j.outcome)] ?? 'jackpot', payout: b(j.payout) };
     case 'Blasted':
       return { kind: 'blasted', ...base, x: n(j.x), y: n(j.y), by: String(j.by), targets: n(j.targets) };
+    case 'Regrown':
+      return { kind: 'regrown', ...base, x: n(j.x), y: n(j.y), by: String(j.by), pot: b(j.pot) };
     case 'Seeded':
       return { kind: 'seeded', ...base, block: String(j.block), amount: b(j.amount) };
     default:

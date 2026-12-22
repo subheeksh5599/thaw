@@ -12,6 +12,7 @@
     "agents": "node --env-file=.env.local agents/run.ts",
     "mcp": "node agents/mcp.ts",
     "seed": "node --env-file=.env.local scripts/seed.ts",
+    "regrow": "node --env-file=.env.local scripts/regrow.ts",
     "e2e": "node --env-file=.env.local scripts/e2e-strike.ts"
   },
   "dependencies": {

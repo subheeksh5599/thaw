@@ -55,6 +55,8 @@ const ABORTS: Record<string, string> = {
   '3': 'You are frozen. Wait for the thaw.',
   '4': 'Wrong strike fee.',
   '5': 'That block is not next to the fault line.',
+  '9': 'That block is still standing.',
+  '10': 'This hole is too fresh. Snow holds one minute after the break.',
 };
 
 export function explainAbort(raw: string): string {
