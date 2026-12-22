@@ -2,7 +2,7 @@
 #[allow(deprecated_usage)]
 module thaw::glacier_tests;
 
-use sui::clock;
+use sui::clock::{Self, Clock};
 use sui::coin;
 use sui::random::{Self, Random};
 use sui::test_scenario::{Self as ts, Scenario};
@@ -288,4 +288,86 @@ fun real_randomness_resolves_and_conserves_funds() {
         ts::return_shared(rs);
     };
     sc.end();
+}
+
+/// Break block 0 with a jackpot at `base + broke_at`, then try to regrow it at `base + regrow_at`
+/// paying `pay`. `base` is wherever the test clock starts. Returns the clock and base for more play.
+fun break_then_regrow(broke_at: u64, regrow_at: u64, pay: u64): (Scenario, IceBlock, Clock, u64) {
+    let (mut sc, ids) = setup();
+    sc.next_tx(PLAYER);
+    let mut clk = clock::create_for_testing(sc.ctx());
+    let base = clk.timestamp_ms();
+    let mut b = sc.take_shared_by_id<IceBlock>(ids[0]);
+    let mut m = sc.take_from_sender<Miner>();
+    strike_twice(&mut sc, &mut b, &mut m, base + broke_at);
+    assert!(glacier::is_broken(&b) && glacier::pot(&b) == 0);
+    sc.return_to_sender(m);
+    clk.increment_for_testing(regrow_at);
+    let snow = coin::mint_for_testing<TLOFI>(pay, sc.ctx());
+    glacier::regrow_for_testing(&mut b, snow, &clk, sc.ctx());
+    (sc, b, clk, base)
+}
+
+/// Two jackpot-roll strikes: enough to break a top-row block.
+fun strike_twice(sc: &mut Scenario, b: &mut IceBlock, m: &mut Miner, now: u64) {
+    let f1 = fee(sc);
+    glacier::strike_with_roll(b, m, f1, 0, now, sc.ctx());
+    let f2 = fee(sc);
+    glacier::strike_with_roll(b, m, f2, 0, now, sc.ctx());
+}
+
+#[test]
+fun regrow_restores_full_hp_and_keeps_the_fee_in_the_pot() {
+    let (sc, b, clk, _) = break_then_regrow(1_000, 61_000, FEE);
+    assert!(!glacier::is_broken(&b));
+    assert!(glacier::hp(&b) == glacier::max_hp(&b));
+    assert!(glacier::pot(&b) == FEE);
+    clk.destroy_for_testing();
+    ts::return_shared(b);
+    sc.end();
+}
+
+#[test]
+fun regrown_block_can_be_broken_and_regrown_again() {
+    let (mut sc, b, mut clk, base) = break_then_regrow(0, 60_000, FEE);
+    let id = object::id(&b);
+    ts::return_shared(b);
+    sc.next_tx(PLAYER);
+    let mut b = sc.take_shared_by_id<IceBlock>(id);
+    let mut m = sc.take_from_sender<Miner>();
+    strike_twice(&mut sc, &mut b, &mut m, base + 70_000);
+    let (_, breaks, _, won) = glacier::miner_stats(&m);
+    // two fees from the first life, then the snow fee plus two more strikes from the second
+    assert!(breaks == 2 && won == 5 * FEE);
+    sc.return_to_sender(m);
+    clk.increment_for_testing(70_000);
+    let snow = fee(&mut sc);
+    glacier::regrow_for_testing(&mut b, snow, &clk, sc.ctx());
+    assert!(!glacier::is_broken(&b));
+    clk.destroy_for_testing();
+    ts::return_shared(b);
+    sc.end();
+}
+
+#[test, expected_failure(abort_code = glacier::ETooSoon)]
+fun fresh_hole_cannot_be_regrown() {
+    let (_sc, _b, _clk, _) = break_then_regrow(1_000, 60_999, FEE);
+    abort 0
+}
+
+#[test, expected_failure(abort_code = glacier::EWrongFee)]
+fun regrow_needs_the_exact_fee() {
+    let (_sc, _b, _clk, _) = break_then_regrow(1_000, 61_000, FEE - 1);
+    abort 0
+}
+
+#[test, expected_failure(abort_code = glacier::ENotBroken)]
+fun standing_block_cannot_be_regrown() {
+    let (mut sc, ids) = setup();
+    sc.next_tx(PLAYER);
+    let mut b = sc.take_shared_by_id<IceBlock>(ids[0]);
+    let clk = clock::create_for_testing(sc.ctx());
+    let snow = fee(&mut sc);
+    glacier::regrow_for_testing(&mut b, snow, &clk, sc.ctx());
+    abort 0
 }

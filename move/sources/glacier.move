@@ -9,12 +9,15 @@
 ///     FAULT LINE the striker takes the pot and gets a Charge that blasts the neighbouring blocks.
 /// - A blast hits up to 4 neighbours in one transaction. Any neighbour it breaks is resolved
 ///   the same way inside that transaction, so one blast can chain into an avalanche.
+/// - A hole can be packed with snow a minute after it opened. The strike fee goes into the new
+///   block, so the glacier never runs out and no tLOFI is created.
 #[allow(lint(self_transfer))]
 module thaw::glacier;
 
 use sui::balance::{Self, Balance};
 use sui::clock::Clock;
 use sui::coin::{Self, Coin};
+use sui::dynamic_field as df;
 use sui::event;
 use sui::random::{Self, Random};
 use thaw::tlofi::TLOFI;
@@ -28,6 +31,8 @@ const ENotAdjacent: u64 = 5;
 const ERowOutOfRange: u64 = 6;
 const ERowAlreadyCarved: u64 = 7;
 const EBadSize: u64 = 8;
+const ENotBroken: u64 = 9;
+const ETooSoon: u64 = 10;
 
 // === Outcomes ===
 const OUT_JACKPOT: u8 = 0;
@@ -38,6 +43,8 @@ const OUT_FAULT: u8 = 2;
 const JACKPOT_BELOW: u8 = 55;
 const REFREEZE_BELOW: u8 = 75;
 const FREEZE_MS: u64 = 20_000;
+/// A hole has to stay open this long before anyone can pack it with snow again.
+const REGROW_MS: u64 = 60_000;
 const BLAST_DAMAGE: u64 = 2;
 const MAX_SIDE: u64 = 32;
 
@@ -88,6 +95,9 @@ public struct Charge has key, store {
     y: u64,
 }
 
+/// Dynamic field key on a broken block: the time it broke, in ms.
+public struct BrokenAt has copy, drop, store {}
+
 // === Events ===
 
 public struct GlacierCreated has copy, drop { glacier: ID, width: u64, height: u64, strike_fee: u64 }
@@ -120,6 +130,8 @@ public struct Shattered has copy, drop {
 public struct Blasted has copy, drop { glacier: ID, x: u64, y: u64, by: address, targets: u64 }
 
 public struct Seeded has copy, drop { block: ID, amount: u64, pot: u64 }
+
+public struct Regrown has copy, drop { glacier: ID, block: ID, x: u64, y: u64, by: address, pot: u64 }
 
 // === Setup ===
 
@@ -286,6 +298,29 @@ entry fun blast4(
     blast_one(d, miner, cx, cy, gen.generate_u8_in_range(0, 99), now, ctx);
 }
 
+/// Pack a hole with snow. It comes back as a full-HP block with the fee as its first pot.
+/// No `Miner` is needed, so a frozen player can still do this while they wait.
+entry fun regrow(block: &mut IceBlock, fee: Coin<TLOFI>, clock: &Clock, ctx: &TxContext) {
+    assert!(block.broken, ENotBroken);
+    assert!(fee.value() == block.strike_fee, EWrongFee);
+    // Blocks broken before this rule existed have no timestamp and can be regrown at once.
+    if (df::exists(&block.id, BrokenAt {})) {
+        let broken_at: u64 = df::remove(&mut block.id, BrokenAt {});
+        assert!(clock.timestamp_ms() >= broken_at + REGROW_MS, ETooSoon);
+    };
+    block.broken = false;
+    block.hp = block.max_hp;
+    block.pot.join(fee.into_balance());
+    event::emit(Regrown {
+        glacier: block.glacier,
+        block: object::id(block),
+        x: block.x,
+        y: block.y,
+        by: ctx.sender(),
+        pot: block.pot.value(),
+    });
+}
+
 // === Internals ===
 
 fun check_can_strike(block: &IceBlock, miner: &Miner, now: u64) {
@@ -364,6 +399,7 @@ fun apply_hit(
         miner.frozen_until_ms = now + FREEZE_MS;
     } else {
         block.broken = true;
+        df::add(&mut block.id, BrokenAt {}, now);
         miner.breaks = miner.breaks + 1;
         payout = block.pot.value();
         if (payout > 0) {
@@ -425,6 +461,11 @@ public fun strike_with_roll(
     assert!(fee.value() == block.strike_fee, EWrongFee);
     block.pot.join(fee.into_balance());
     apply_hit(block, miner, 1, roll, now, ctx);
+}
+
+#[test_only]
+public fun regrow_for_testing(block: &mut IceBlock, fee: Coin<TLOFI>, clock: &Clock, ctx: &TxContext) {
+    regrow(block, fee, clock, ctx)
 }
 
 #[test_only]
