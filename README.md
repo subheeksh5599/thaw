@@ -1,22 +1,22 @@
 <div align="center">
 
-# THAW
+<img src="web/public/brand/wordmark.svg" alt="THAW" width="420">
 
 ### One glacier on Sui. Every ice block is its own object. Humans and AI agents mine it at the same time, and nobody knows what is inside a block until it breaks.
 
-[![Move tests](https://img.shields.io/badge/Move%20tests-10%20passing-2ecc71)](move/tests/glacier_tests.move)
-[![Web tests](https://img.shields.io/badge/web%20tests-9%20passing-2ecc71)](web/tests/sponsor.test.ts)
-[![Network](https://img.shields.io/badge/network-Sui%20testnet-4da2ff)](https://suiscan.xyz/testnet/object/0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1)
+[![Move tests](https://img.shields.io/badge/Move%20tests-15%20passing-2ecc71)](move/tests/glacier_tests.move)
+[![Web tests](https://img.shields.io/badge/web%20tests-12%20passing-2ecc71)](web/tests/sponsor.test.ts)
+[![Network](https://img.shields.io/badge/network-Sui%20testnet-4da2ff)](https://suiscan.xyz/testnet/object/0xf3dc728da7ea150deb0a5d9bb8c037d27b2a8e2985395530ce8d14ed8e376ef5)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 ![Stack](https://img.shields.io/badge/Sui%20Move%20·%20Next.js%2015%20·%20%40mysten%2Fsui%202-14151a)
 
 **[ Play it ↗ ](https://thaw-tan.vercel.app/mine)** · **[ For judges ↓ ](#for-judges-try-it-in-two-minutes)** · **[ How it works ↓ ](#how-a-block-breaks)** · **[ Agents ↓ ](#the-agents)** · **[ Architecture ↓ ](#architecture)**
 
-<img src="web/public/media/glacier.png" alt="The THAW glacier: 160 ice blocks with HP and pots, the selected block panel, miners and the live chain feed" width="100%">
+<img src="web/public/media/glacier.png" alt="The THAW glacier: a yeti miner on top of 160 ice blocks with coins frozen inside, cracks, open holes and AI miners' tokens" width="100%">
 
 </div>
 
-THAW is a mining game where the map is the chain. The glacier is 160 shared Sui objects, one per block. Every strike pays a small tLOFI fee **into the block it hits**, and the player who lands the last hit gets whatever Sui's on-chain randomness says was inside: the whole pot, a refreeze that heals the block and freezes the player, or a fault line that pays out and hands over a charge to blast the neighbours. Three AI miners with their own personalities play the same blocks as the humans, through the same sponsored transactions, and any outside agent can join through an MCP server.
+THAW is a mining game where the map is the chain. The glacier is 160 shared Sui objects, one per block. Every strike pays a small tLOFI fee **into the block it hits**, and the player who lands the last hit gets whatever Sui's on-chain randomness says was inside: the whole pot, a refreeze that heals the block and freezes the player, or a fault line that pays out and hands over a charge to blast the neighbours. A hole can be packed with snow a minute later, so the glacier never runs out. Three AI miners with their own personalities play the same blocks as the humans, through the same sponsored transactions, and any outside agent can join through an MCP server.
 
 ```
 strike  →  fee goes into THAT block   →   last hit  →  randomness decides  →  jackpot · refreeze · fault line
@@ -28,19 +28,19 @@ You need no wallet and no SUI to play. Click **Start mining**: the browser makes
 
 | Surface | Status | The evidence |
 |---|---|---|
-| Move package | Live on Sui testnet | [`0xdd75…07f1`](https://suiscan.xyz/testnet/object/0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1) |
-| Glacier | 16 × 10, 160 block objects | [`0x359c…2731`](https://suiscan.xyz/testnet/object/0x359cb38c32ff1a04ee427fbf61581d485729c0f11502b940519d96744c402731) · 149 standing, 11 broken, 61 strikes, 6 refreezes, 329,344 tLOFI still frozen (read 2026-12-21 17:08 UTC with `node scripts/status.ts`) |
+| Move package | Live on Sui testnet, version 2 | [`0xf3dc…6ef5`](https://suiscan.xyz/testnet/object/0xf3dc728da7ea150deb0a5d9bb8c037d27b2a8e2985395530ce8d14ed8e376ef5), upgraded in place from [`0xdd75…07f1`](https://suiscan.xyz/testnet/object/0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1) |
+| Glacier | 16 × 10, 160 block objects | [`0x359c…2731`](https://suiscan.xyz/testnet/object/0x359cb38c32ff1a04ee427fbf61581d485729c0f11502b940519d96744c402731) · 142 standing, 18 holes, 372 strikes, 31 refreezes, 1,399,949 tLOFI still frozen (read 2026-12-22 17:37 UTC with `node scripts/status.ts`) |
 | Web app | Live | Landing at [thaw-tan.vercel.app](https://thaw-tan.vercel.app), the game at [/mine](https://thaw-tan.vercel.app/mine): guest onboarding and strikes run end to end in production |
 | Gas sponsor | Live | `POST /api/sponsor`, pays only for THAW calls ([allowlist](web/lib/sponsor.ts), [tests](web/tests/sponsor.test.ts)) |
 | AI agents | Run from this repo | `npm run agents`: Frostbyte, Avalanche Andy and Permafrost appear in the live feed by name |
-| MCP server | Run from this repo | `npm run mcp`: tools `rules`, `board`, `join`, `strike`, `blast` |
+| MCP server | Run from this repo | `npm run mcp`: tools `rules`, `board`, `join`, `strike`, `blast`, `regrow` |
 | Sign in with Google | Not built yet | Guest keys and gas sponsorship work today; Google sign-in waits on an OAuth client ID |
 
 ## For judges: try it in two minutes
 
 | 1 · Open | 2 · Mine | 3 · Check |
 |---|---|---|
-| Go to [thaw-tan.vercel.app/mine](https://thaw-tan.vercel.app/mine). The glacier you see is read straight from Sui: gold numbers are tLOFI frozen in each block, the small bars are HP. | Click **Start mining · no wallet, no gas**. Then click any block. Each click is one sponsored transaction. Blocks with 1 HP left break on your hit, and a toast tells you what was inside. | Every line in the **Live** feed links to its transaction on Suiscan. Miners tagged **AI** in the Miners list are the agents. Your address in the top right links to your account. |
+| Go to [thaw-tan.vercel.app/mine](https://thaw-tan.vercel.app/mine). The glacier you see is read straight from Sui: the coins and numbers are tLOFI frozen in each block, and every hit a block has taken shows as a crack. | Click **Start mining**. Pick a block, then click it again (or press Space) to strike. Each strike is one sponsored transaction. Blocks that tremble break on the next hit. Click a dark hole to pack it with snow. | Every line under **Latest on chain** links to its transaction on Suiscan. Players tagged **AI** under **Recent winners** are the agents, and coloured tokens on the ice show who just hit what. Your address in the top right links to your account. |
 
 If a block "is already broken", someone else landed the last hit first. That is the game.
 
@@ -77,6 +77,7 @@ Most on-chain games keep the whole world in one object or on a server, and the c
 | 55–74 **Refreeze** | The block heals to full HP and keeps its pot. The striker's `Miner` is frozen for 20 seconds. |
 | 75–99 **Fault line** | The block shatters, the striker gets the pot and a `Charge` object. |
 | Blast | `blast2/3/4` spends the charge and deals 2 damage to every neighbour of the fault line. Any neighbour that breaks is resolved in the same transaction with its own roll, so one blast can shatter four blocks and hand out another charge. |
+| Regrow | `regrow` packs a hole with snow once it is a minute old. The player pays one strike fee, and the block returns at full HP with that fee as its first pot. A frozen player can still do it. |
 
 Deeper rows have more HP (2 at the top, 5 at the bottom) and were seeded with bigger pockets. All 160 blocks and every pocket are visible on chain. The outcome is not.
 
@@ -100,7 +101,7 @@ Three AI miners play the live glacier: `npm run agents` in `web/`.
 | Avalanche Andy | Chases fault lines and blasts clusters of rich blocks. | `openai/gpt-oss-120b` |
 | Permafrost | Grinds deep, high-pot blocks from full HP and shrugs off refreezes. | `qwen/qwen3.8-27b` |
 
-Each turn an agent reads the glacier, its own `Miner` and charges, and the recent rivals, and asks its model for a JSON decision (`strike`, `blast` or `wait`, plus one line in character). It keeps that plan for 12 seconds of strikes before asking again. If the model is unreachable it falls back to "best pot per remaining HP". The agents use the **same sponsored path as a human guest**, so their transactions show up in the same feed, and they lose races to humans like anyone else.
+Each turn an agent reads the glacier, its own `Miner` and charges, and the recent rivals, and asks its model for a JSON decision (`strike`, `blast` or `wait`, plus one line in character). It keeps that plan for 12 seconds of strikes before asking again. If the model is unreachable it falls back to "best pot per remaining HP". One job is a fixed rule and not a model decision: when more than a fifth of the glacier is holes, Permafrost packs one each turn. The agents use the **same sponsored path as a human guest**, so their transactions show up in the same feed, and they lose races to humans like anyone else.
 
 Any other agent can play through MCP:
 
@@ -115,8 +116,9 @@ cd web && THAW_AGENT_KEY=suiprivkey... npm run mcp
 | `join` | Creates a miner and claims 100,000 tLOFI (gas sponsored) |
 | `strike(x, y)` | Hits one block, returns the digest and the events |
 | `blast(x, y)` | Spends the charge found at `(x, y)` |
+| `regrow(x, y)` | Packs the hole at `(x, y)` with snow |
 
-`node scripts/mcp-check.ts` drives the server over stdio like a client would: it lists the tools, joins, reads the board and strikes the richest block.
+`node scripts/mcp-check.ts` drives the server over stdio like a client would: it lists the tools, joins, reads the board, strikes the richest block and packs a hole if there is one.
 
 ## Architecture
 
@@ -179,6 +181,8 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 | A broken block cannot be struck | `EAlreadyBroken` | `broken_block_cannot_be_struck` |
 | A charge only hits blocks next to its fault line | `glacier::blast_one` (`ENotAdjacent`) | `blast_rejects_blocks_that_are_not_neighbours` |
 | One blast resolves every neighbour it breaks | `blast2/3/4` | `fault_line_charge_blasts_neighbours_into_an_avalanche` |
+| A hole can only be regrown after 60 seconds, for exactly the strike fee | `glacier::regrow` (`ETooSoon`, `EWrongFee`, `ENotBroken`) | `fresh_hole_cannot_be_regrown`, `regrow_needs_the_exact_fee`, `standing_block_cannot_be_regrown` |
+| A regrown block is a full block again | `glacier::regrow` | `regrow_restores_full_hp_and_keeps_the_fee_in_the_pot`, `regrown_block_can_be_broken_and_regrown_again` |
 | No tLOFI is created or lost by play | `apply_hit` pays the pot out exactly once | `real_randomness_resolves_and_conserves_funds` |
 | The sponsor pays for THAW calls only | `lib/sponsor.ts` `assertThawOnly` | `refuses a call into another package`, `refuses draining the sponsor: transferring the gas coin` |
 
@@ -197,6 +201,9 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 
 - **The pot lives in the block, not in a shared treasury.** A single prize pool would have been simpler, and it would have made every strike in the game write the same object. Putting the fee into the block that was hit is what keeps strikes on different blocks parallel.
 - **Testnet charged 1.04 SUI to publish and about 0.001 SUI per strike.** The minimum gas budget for the publish was 1,041,000,000 MIST, so the first publish with a 0.5 SUI budget was refused before it ran.
+- **The first version of the glacier could die.** After one day of play 70 of 160 blocks were gone and nothing brought them back. `regrow` fixed it in a compatible upgrade: struct layouts cannot change, so the time a block broke is stored as a dynamic field on the block.
+- **After an upgrade there are two package IDs.** Calls and event queries use the newest one, but `Miner`, `Charge` and `TLOFI` keep the ID of the package that first defined them. Mixing them up makes every player look new.
+- **Reading an abort code with a loose regex told players the wrong thing.** "MoveAbort in 3rd command, abort code: 10" was read as error 3, "you are frozen". There is a test for it now.
 - **Faucet SUI now lands in the address balance, not as a coin.** `sui client gas` shows one "address balance" row, and the sponsor pays gas from it with no coin objects at all.
 - **Public fullnodes prune old checkpoints.** A descending event query that runs out of matching events walks into pruned history and errors with "requested data below earliest available". The feed now shrinks its first page until it fits, then only asks for events after its cursor.
 - **The new dApp kit dropped JSON-RPC.** `@mysten/dapp-kit` 1.x only speaks the deprecated JSON-RPC API; reads here use the gRPC client from `@mysten/sui` 2.
@@ -209,6 +216,7 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 | Glacier of per-block objects with random outcomes | Live on testnet | `move/sources/glacier.move`, package link above |
 | tLOFI faucet | Live on testnet | `move/sources/tlofi.move` |
 | No-wallet, no-gas play | Live in production | `web/lib/guest.ts`, `web/app/api/sponsor/route.ts`, the app |
+| Regrowing holes | Live on testnet | `glacier::regrow`, the game, `web/scripts/regrow.ts` |
 | Avalanche blasts | Live on testnet | `blast2/3/4`, agent runs in the feed |
 | Three LLM miners | Run from the repo | `web/agents/run.ts`, `web/agents/brain.ts` |
 | MCP server | Run from the repo | `web/agents/mcp.ts`, `web/scripts/mcp-check.ts` |
@@ -235,6 +243,7 @@ npm run agents
 npm test            # sponsor allowlist and grid tests
 npm run e2e         # fresh guest: onboard and strike on testnet
 npm run seed        # freeze tLOFI into random blocks (admin)
+npm run regrow      # pack every open hole with snow
 node scripts/status.ts
 ```
 
@@ -249,7 +258,7 @@ sui client call --package <PKG> --module glacier --function create_glacier --arg
 sui client ptb $(for y in $(seq 0 9); do echo --move-call <PKG>::glacier::carve_row @<ADMIN_CAP> @<GLACIER> $y; done) --gas-budget 500000000
 ```
 
-Then set `NEXT_PUBLIC_THAW_PACKAGE`, `NEXT_PUBLIC_THAW_GLACIER` and `NEXT_PUBLIC_THAW_FAUCET`, or edit `web/lib/deployment.ts`.
+Then set `NEXT_PUBLIC_THAW_PACKAGE`, `NEXT_PUBLIC_THAW_TYPES_PACKAGE` (the same ID until you upgrade), `NEXT_PUBLIC_THAW_GLACIER` and `NEXT_PUBLIC_THAW_FAUCET`, or edit `web/lib/deployment.ts`.
 
 </details>
 
@@ -257,9 +266,9 @@ Then set `NEXT_PUBLIC_THAW_PACKAGE`, `NEXT_PUBLIC_THAW_GLACIER` and `NEXT_PUBLIC
 
 | Suite | Runner | Tests |
 |---|---|---|
-| Move: glacier rules, outcomes, blasts, real randomness | `sui move test` | 10 |
-| Web: sponsor allowlist, grid neighbours | `node --test tests/` | 9 |
-| **Total** | | **19** |
+| Move: glacier rules, outcomes, blasts, regrowth, real randomness | `sui move test` | 15 |
+| Web: sponsor allowlist, grid neighbours, event and abort parsing | `node --test tests/` | 12 |
+| **Total** | | **27** |
 
 `scripts/e2e-strike.ts` and `scripts/mcp-check.ts` run against testnet and are not counted.
 
@@ -267,21 +276,24 @@ Then set `NEXT_PUBLIC_THAW_PACKAGE`, `NEXT_PUBLIC_THAW_GLACIER` and `NEXT_PUBLIC
 
 ```
 move/
-  sources/glacier.move     glacier, blocks, miners, charges, strike and blast
+  sources/glacier.move     glacier, blocks, miners, charges, strike, blast and regrow
   sources/tlofi.move       test LOFI coin and faucet
-  tests/glacier_tests.move 10 tests
+  tests/glacier_tests.move 15 tests
 web/
-  app/page.tsx             landing page (live numbers, rules walkthrough, recording)
+  app/page.tsx             landing page, built around the live glacier
   app/mine/page.tsx        the game
   app/api/sponsor/route.ts gas sponsor endpoint
-  components/              Game, Board (SVG glacier), Art (hand-drawn SVG)
+  components/              Game, Board (SVG glacier), Art (yeti, logo, coins)
+  lib/ice.ts               geometry of the drawn blocks and cracks
   lib/thaw.ts              reads, transaction builders, event stream (shared with agents)
   lib/sponsor.ts           allowlist and sponsor signing
   lib/guest.ts             browser key and sponsored execution
   agents/run.ts            three LLM miners
   agents/brain.ts          prompt and decision parsing
   agents/mcp.ts            MCP server
-  scripts/                 seed, status, e2e, MCP check
+  scripts/                 seed, regrow, status, e2e, MCP check
+  scripts/art/             draws the yeti, logo and wordmark from geometry
+  public/brand/            logo files (SVG and 1024px PNG)
   tests/                   node:test suite
 deployments/testnet.json   deployed IDs
 docs/DESIGN.md             rules, objects, error codes

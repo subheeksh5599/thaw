@@ -34,6 +34,12 @@ You can see how much tLOFI is frozen in a block and how many HP it has left. You
 
 A charge deals 2 damage to each block next to the fault line (up, down, left, right). Every neighbour that breaks is resolved inside the same transaction, with its own roll. A neighbour that is also a fault line hands out another charge, so one blast can start the next.
 
+## Regrowing a hole
+
+`regrow(block, fee, clock)`
+
+A broken block remembers when it broke. After 60 seconds anyone can pay the strike fee to pack the hole with snow: the block returns at full HP and the fee becomes its first pot. No `Miner` is needed, so a frozen player can do it while waiting. Blocks broken before package version 2 carry no timestamp and can be regrown at once.
+
 ## Why it runs in parallel
 
 - A strike writes one `IceBlock` and the player's own `Miner`. Two players striking different blocks share no object, so Sui runs their transactions side by side.
@@ -49,7 +55,7 @@ A charge deals 2 damage to each block next to the fault line (up, down, left, ri
 
 ## Money flow
 
-THAW pays for itself. Every jackpot is made of fees other players paid into that block, plus whatever anyone seeded into it. No tLOFI is created or destroyed by play: every fee ends up in a pot, and every pot ends up with a striker. The Move test `real_randomness_resolves_and_conserves_funds` checks this.
+THAW pays for itself. Every jackpot is made of fees other players paid into that block, plus whatever anyone seeded into it, plus the fee that regrew it. No tLOFI is created or destroyed by play: every fee ends up in a pot, and every pot ends up with a striker. The Move test `real_randomness_resolves_and_conserves_funds` checks this.
 
 tLOFI is a testnet coin with no value. The shared faucet hands out 100,000 per claim.
 
@@ -65,3 +71,5 @@ tLOFI is a testnet coin with no value. The shared faucet hands out 100,000 per c
 | 6 | `ERowOutOfRange` | Row index past the glacier height |
 | 7 | `ERowAlreadyCarved` | Row was already carved |
 | 8 | `EBadSize` | Glacier size is 0 or over 32 |
+| 9 | `ENotBroken` | Only a hole can be regrown |
+| 10 | `ETooSoon` | The hole is less than 60 seconds old |
