@@ -82,6 +82,8 @@ export const Tile = memo(
         {g.snow && <path d={g.snow} fill="#fff" stroke={INK} strokeWidth="4" strokeLinejoin="round" />}
         {b.pot > 0n && (
           <g className="loot">
+            {/* the bottom row sits in the water, so its numbers move up */}
+            <g transform={b.y === h - 1 ? 'translate(0 -11)' : undefined}>
             <g transform={`translate(${g.c[0] - 12 * r} ${g.c[1] - (b.pot > b.fee * 5n ? 9 : 0) - 12 * r}) scale(${r})`}>
               <CoinArt />
             </g>
@@ -91,6 +93,7 @@ export const Tile = memo(
                 {fmtTlofi(b.pot)}
               </text>
             )}
+            </g>
           </g>
         )}
       </g>

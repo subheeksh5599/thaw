@@ -569,6 +569,18 @@ button {
   font-weight: 500;
 }
 
+.outage {
+  position: relative;
+  z-index: 3;
+  width: fit-content;
+  margin: 16px 0 0;
+  padding: 10px 16px;
+  border: var(--line);
+  border-radius: 12px;
+  background: #ffe3d6;
+  font-weight: 600;
+}
+
 /* Two rows on a phone: logo and account, then the links. */
 @media (max-width: 700px) {
   .nav {
@@ -605,6 +617,7 @@ button {
   }
   .links {
     order: 3;
+    gap: 14px;
     margin: 0;
   }
   .nav-r > .link {

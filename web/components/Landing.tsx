@@ -9,6 +9,7 @@ import { blankGlacier, EventStream, eventKey, fmtTlofi, type GameEvent, type Gla
 import { SiteNav, usePlayer } from './Account';
 import { AGENT_HAT, Coin, Miner } from './Art';
 import { Board, type Fx } from './Board';
+import { Outage } from './Outage';
 import { Vignette } from './Vignette';
 
 const CREW = [
@@ -26,6 +27,7 @@ export default function Landing() {
   const [state, setState] = useState<GlacierState | null>(null);
   const [events, setEvents] = useState<GameEvent[]>([]);
   const [fx, setFx] = useState<Record<string, Fx>>({});
+  const [lastOk, setLastOk] = useState(0);
   const seen = useRef<Set<string> | null>(null);
 
   useEffect(() => {
@@ -35,6 +37,7 @@ export default function Landing() {
       if (seen.current && document.hidden) return;
       const [s, ev] = await Promise.all([readGlacier(client), stream.poll().catch(() => [] as GameEvent[])]);
       setState(s);
+      setLastOk(Date.now());
       setEvents([...ev]);
       const old = seen.current;
       seen.current = new Set(ev.map(eventKey));
@@ -93,6 +96,7 @@ export default function Landing() {
           <Link className="btn big" href="/mine">
             Start mining
           </Link>
+          <Outage lastOk={lastOk} />
         </div>
         <div className="hero-board">
           <div className="board-link" onClick={() => router.push('/mine')}>
@@ -209,6 +213,7 @@ export default function Landing() {
       <footer className="l-foot">
         <p>THAW runs on Sui testnet. tLOFI is a test coin with no value.</p>
         <nav>
+          <Link href="/leaderboard">Leaderboard</Link>
           <Link href="/faucet">Faucet</Link>
           <a href={`${EXPLORER}/object/${PACKAGE_ID}`} target="_blank" rel="noreferrer">
             Contract

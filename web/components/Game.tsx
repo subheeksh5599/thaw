@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import agents from '@/lib/agents.json';
 import { EXPLORER } from '@/lib/deployment.ts';
 import { executeSponsored } from '@/lib/guest.ts';
+import { AGENTS, line, who } from '@/lib/names.ts';
 import {
   blankGlacier,
   blastTx,
@@ -23,21 +23,15 @@ import {
   onboardTx,
   readGlacier,
   regrowTx,
-  shortAddr,
   strikeTx,
   tlofiBalance,
 } from '@/lib/thaw.ts';
 import { SiteNav, usePlayer } from './Account';
 import { Coin, Token } from './Art';
 import { Board, type Fx, type Rival } from './Board';
+import { Outage } from './Outage';
 
-const AGENTS = new Map((agents as { address: string; name: string }[]).map((a) => [a.address, a.name]));
 type Tone = 'ok' | 'bad' | 'gold' | 'ember';
-
-function who(addr: string, me?: string) {
-  if (me && addr === me) return 'You';
-  return AGENTS.get(addr) ?? shortAddr(addr);
-}
 
 const BLANK = blankGlacier();
 
@@ -59,6 +53,7 @@ export default function Game() {
   const [loaded, setLoaded] = useState<string | null>(null);
   const [showHow, setShowHow] = useState(false);
   const [live, setLive] = useState<Record<string, Rival & { at: number }>>({});
+  const [lastOk, setLastOk] = useState(0);
   const holePick = useRef<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const seen = useRef<Set<string>>(new Set());
@@ -81,7 +76,8 @@ export default function Game() {
   }, []);
 
   const refreshBoard = useCallback(async () => {
-    const [s, ev] = await Promise.all([readGlacier(client), stream.poll()]);
+    const [s, ev] = await Promise.all([readGlacier(client), stream.poll().catch(() => stream.events)]);
+    setLastOk(Date.now());
     setState(s);
     setEvents([...ev]);
     const fresh: Record<string, Fx> = {};
@@ -327,6 +323,7 @@ export default function Game() {
 
       <main className="main">
         <section className="scene">
+          <Outage lastOk={lastOk} />
           <div className="scroller" ref={scroller}>
             {state ? (
               <Board
@@ -464,16 +461,19 @@ export default function Game() {
               {miners.map(([a, r]) => (
                 <li key={a}>
                   <Token addr={a} name={AGENTS.get(a)} />
-                  <span className="name">
+                  <Link className="name" href={`/player/${a}`}>
                     {who(a, me)}
                     {AGENTS.has(a) && <em>AI</em>}
-                  </span>
+                  </Link>
                   <span className="won">
                     <Coin size={15} /> {fmtTlofi(r.won)}
                   </span>
                 </li>
               ))}
             </ul>
+            <Link className="more" href="/leaderboard">
+              All-time leaderboard
+            </Link>
           </div>
 
           <div className="card feed-card">
@@ -482,7 +482,7 @@ export default function Game() {
               {events.filter((e) => e.kind !== 'seeded').slice(0, 20).map((e) => (
                 <li key={eventKey(e)} className={e.kind === 'shattered' ? e.outcome : e.kind}>
                   <a href={`${EXPLORER}/tx/${e.digest}`} target="_blank" rel="noreferrer">
-                    {line(e, me)}
+                    {line(e, 'by' in e ? who(e.by, me) : undefined)}
                   </a>
                 </li>
               ))}
@@ -526,22 +526,4 @@ function HowTo({ fee, close }: { fee: string; close: () => void }) {
       </button>
     </dialog>
   );
-}
-
-function line(e: GameEvent, me?: string) {
-  if (e.kind === 'seeded') return `${fmtTlofi(e.amount)} tLOFI frozen into a block`;
-  const name = who(e.by, me);
-  const at = `(${e.x}, ${e.y})`;
-  switch (e.kind) {
-    case 'struck':
-      return `${name} hit ${at}, ${e.hpLeft} HP left`;
-    case 'regrown':
-      return `${name} packed ${at} with snow`;
-    case 'blasted':
-      return `${name} set off a charge at ${at}`;
-    case 'shattered':
-      if (e.outcome === 'refreeze') return `${name} got frozen at ${at}`;
-      if (e.payout === 0n) return `${name} broke ${at}, it was empty`;
-      return `${name} won ${fmtTlofi(e.payout)} at ${at}${e.outcome === 'fault' ? ' and a charge' : ''}`;
-  }
 }

@@ -40,6 +40,11 @@
   overflow: hidden;
 }
 
+.hero p.outage {
+  margin: 18px 0 0;
+  font-size: 16px;
+}
+
 .hero-board .board {
   width: 101%;
   margin-left: -0.5%;

@@ -46,6 +46,9 @@ export function SiteNav({ player, restoring, children, open, setOpen }: { player
         <Link href="/mine" aria-current={path === '/mine' ? 'page' : undefined}>
           Mine
         </Link>
+        <Link href="/leaderboard" aria-current={path === '/leaderboard' ? 'page' : undefined}>
+          Leaderboard
+        </Link>
         <Link href="/faucet" aria-current={path === '/faucet' ? 'page' : undefined}>
           Faucet
         </Link>
@@ -99,6 +102,9 @@ function AccountDialog({ player, close }: { player: Player | null; close: () => 
           <h2>{player.kind === 'wallet' ? conn.wallet?.name : 'Playing as a guest'}</h2>
           <code>{player.address}</code>
           <div className="row">
+            <Link className="link" href={`/player/${player.address}`} onClick={() => ref.current?.close()}>
+              Your stats
+            </Link>
             <button
               className="link"
               onClick={() =>

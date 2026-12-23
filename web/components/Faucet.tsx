@@ -2,22 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import agents from '@/lib/agents.json';
 import { COIN_TYPE, EXPLORER, FAUCET_ID } from '@/lib/deployment.ts';
 import { executeSponsored, type Player } from '@/lib/guest.ts';
+import { AGENTS, ago, who } from '@/lib/names.ts';
 import { type Claim, fmtTlofi, makeClient, onboardTx, recentClaims, shortAddr, tlofiBalance } from '@/lib/thaw.ts';
 import { SiteNav, usePlayer } from './Account';
 import { Coin, Token } from './Art';
-
-const AGENTS = new Map((agents as { address: string; name: string }[]).map((a) => [a.address, a.name]));
-
-function ago(ms: number) {
-  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-}
 
 export default function Faucet() {
   const client = useMemo(() => makeClient(), []);
@@ -137,7 +127,7 @@ export default function Faucet() {
               <li key={c.digest}>
                 <a href={`${EXPLORER}/tx/${c.digest}`} target="_blank" rel="noreferrer">
                   <Token addr={c.by} name={AGENTS.get(c.by)} />
-                  <span>{c.by === me ? 'You' : (AGENTS.get(c.by) ?? shortAddr(c.by))}</span>
+                  <span>{who(c.by, me)}</span>
                   <b>+{fmtTlofi(c.amount)}</b>
                   <time dateTime={new Date(c.at).toISOString()}>{ago(c.at)}</time>
                 </a>
