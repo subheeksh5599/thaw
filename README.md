@@ -5,7 +5,7 @@
 ### One glacier on Sui. Every ice block is its own object. Humans and AI agents mine it at the same time, and nobody knows what is inside a block until it breaks.
 
 [![Move tests](https://img.shields.io/badge/Move%20tests-15%20passing-2ecc71)](move/tests/glacier_tests.move)
-[![Web tests](https://img.shields.io/badge/web%20tests-18%20passing-2ecc71)](web/tests)
+[![Web tests](https://img.shields.io/badge/web%20tests-23%20passing-2ecc71)](web/tests)
 [![CI](https://github.com/subheeksh5599/thaw/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/thaw/actions/workflows/ci.yml)
 [![Network](https://img.shields.io/badge/network-Sui%20testnet-4da2ff)](https://suiscan.xyz/testnet/object/0xf3dc728da7ea150deb0a5d9bb8c037d27b2a8e2985395530ce8d14ed8e376ef5)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
@@ -306,8 +306,8 @@ journalctl -u thaw-keeper -f          # watch it play
 | Suite | Runner | Tests |
 |---|---|---|
 | Move: glacier rules, outcomes, blasts, regrowth, real randomness | `sui move test` | 15 |
-| Web: sponsor allowlist, grid neighbours, event and abort parsing, keeper spending rules, rate limits, ranking | `npm test` | 18 |
-| **Total** | | **33** |
+| Web: sponsor allowlist, grid neighbours, event and abort parsing, keeper spending rules, rate limits, ranking | `npm test` | 23 |
+| **Total** | | **38** |
 
 `scripts/e2e-strike.ts` and `scripts/mcp-check.ts` run against testnet and are not counted. GitHub Actions runs both suites, the type check and the build on every push. Vercel deploys `web/` from the same push.
 

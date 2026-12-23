@@ -13,8 +13,24 @@ test('sponsors onboarding: faucet claim and join', () => {
   assert.doesNotThrow(() => assertThawOnly(onboardTx(true)));
 });
 
+/** What the sponsor really receives: the coin intent already turned into merges and splits of the player's coins. */
+function paid(tx: Transaction) {
+  const d = tx.getData();
+  const out = new Transaction();
+  const coin = out.object(ID(77));
+  out.mergeCoins(coin, [out.object(ID(78))]);
+  const [fee] = out.splitCoins(coin, [100n]);
+  const call = d.commands.find((c) => c.$kind === 'MoveCall')!.MoveCall!;
+  out.moveCall({ target: `${call.package}::${call.module}::${call.function}`, arguments: [out.object(ID(1)), fee] });
+  return out;
+}
+
 test('sponsors a strike paid with tLOFI', () => {
-  assert.doesNotThrow(() => assertThawOnly(strikeTx(ID(1), ID(2), 100n)));
+  assert.doesNotThrow(() => assertThawOnly(paid(strikeTx(ID(1), ID(2), 100n))));
+});
+
+test('refuses a coin intent that was never resolved', () => {
+  assert.throws(() => assertThawOnly(strikeTx(ID(1), ID(2), 100n)), /Intent/);
 });
 
 test('sponsors a blast on 2, 3 or 4 neighbours', () => {
@@ -23,7 +39,7 @@ test('sponsors a blast on 2, 3 or 4 neighbours', () => {
 });
 
 test('sponsors packing a hole with snow', () => {
-  assert.doesNotThrow(() => assertThawOnly(regrowTx(ID(1), 100n)));
+  assert.doesNotThrow(() => assertThawOnly(paid(regrowTx(ID(1), 100n))));
 });
 
 test('reads a Regrown event', () => {
@@ -59,6 +75,39 @@ test('refuses splitting the gas coin', () => {
   const tx = new Transaction();
   tx.splitCoins(tx.gas, [1n]);
   assert.throws(() => assertThawOnly(tx), /gas coin/);
+});
+
+test('refuses merging the gas coin into a player coin', () => {
+  const tx = new Transaction();
+  tx.mergeCoins(tx.object(ID(1)), [tx.object(ID(2)), tx.gas]);
+  assert.throws(() => assertThawOnly(tx), /gas coin/);
+});
+
+test('refuses the gas coin as a call argument', () => {
+  const tx = new Transaction();
+  tx.moveCall({ target: `${PACKAGE_ID}::glacier::strike`, arguments: [tx.gas] });
+  assert.throws(() => assertThawOnly(tx), /gas coin/);
+});
+
+test('refuses withdrawing from the sponsor balance', () => {
+  const join = new Transaction();
+  join.moveCall({ target: `${PACKAGE_ID}::glacier::join`, arguments: [] });
+  const data = (from: string) => {
+    const d = structuredClone(join.getData());
+    d.inputs.push({
+      $kind: 'FundsWithdrawal',
+      FundsWithdrawal: { reservation: { $kind: 'MaxAmountU64', MaxAmountU64: '1' }, typeArg: { $kind: 'Balance', Balance: '0x2::sui::SUI' }, withdrawFrom: { $kind: from, [from]: true } },
+    } as never);
+    return { getData: () => d } as Transaction;
+  };
+  assert.throws(() => assertThawOnly(data('Sponsor')), /only the sender/);
+  assert.doesNotThrow(() => assertThawOnly(data('Sender')));
+});
+
+test('refuses the same call packed twice into one transaction', () => {
+  const tx = new Transaction();
+  for (let i = 0; i < 2; i++) tx.moveCall({ target: `${PACKAGE_ID}::tlofi::claim_to_sender`, arguments: [] });
+  assert.throws(() => assertThawOnly(tx), /too many/);
 });
 
 test('refuses an empty transaction', () => {
