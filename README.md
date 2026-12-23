@@ -368,7 +368,7 @@ docs/DESIGN.md             rules, objects, error codes
 - **Guest keys live in the browser.** Clearing site data loses the miner unless the key was backed up. The account dialog can back it up, restore it, or move the miner to a wallet.
 - **A connected wallet approves every strike.** That is how wallets work; guests skip it.
 - **MetaMask's site scanner flags free hosting.** It blocks every `*.vercel.app` name we tried, including ones that do not exist, so MetaMask may warn about this site until it has its own domain.
-- **Gas is limited.** If someone burns the website's gas wallet, play slows to about 50 strikes every 10 minutes until it refills. Vercel's firewall limits each network address, a second limit per player is kept in memory per server instance, and the wallet size is the hard cap.
+- **Gas is limited.** If someone burns the website's gas wallet, play slows to about 50 strikes every 10 minutes until it refills. Rate limits are kept in memory per server instance; the wallet size is the hard cap.
 - **The keeper runs on one server today.** Standby mode exists, but no second server runs it. If the keeper stops, people can still play until the website's gas runs out, and the health check fails.
 - **The admin is a single key.** Parameter changes are timelocked, but the pause and package upgrades are not, and there is no multisig. That has to change before real money.
 - **A freeze binds a miner, not a person.** Someone can make a new address and join again. A contract cannot tell two addresses of one person apart.
