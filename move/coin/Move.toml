@@ -1,0 +1,6 @@
+[package]
+name = "thaw_coin"
+edition = "2024"
+
+[addresses]
+thaw_coin = "0x0"

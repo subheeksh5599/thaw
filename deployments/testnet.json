@@ -1,14 +1,24 @@
 {
   "network": "testnet",
-  "packageId": "0xf3dc728da7ea150deb0a5d9bb8c037d27b2a8e2985395530ce8d14ed8e376ef5",
-  "originalPackageId": "0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1",
-  "packageVersion": 2,
-  "glacierId": "0x359cb38c32ff1a04ee427fbf61581d485729c0f11502b940519d96744c402731",
+  "packageId": "0x0b2896de042d268253185fdbfdd7326d7df48477ee7330ae66fabf5fa848c9b6",
+  "originalPackageId": "0x0b2896de042d268253185fdbfdd7326d7df48477ee7330ae66fabf5fa848c9b6",
+  "packageVersion": 1,
+  "glacierId": "0x83d71f0b9c92f0b255077fe18f73225e27aa61166834965de6dd883506ecf594",
+  "registryId": "0xb48f139d1356e6a4d16bc6c4a1f4e8207ab3dcf82a4bf2fdaf349ecd801e1042",
+  "coinPackageId": "0xf3dc728da7ea150deb0a5d9bb8c037d27b2a8e2985395530ce8d14ed8e376ef5",
+  "coinType": "0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1::tlofi::TLOFI",
   "faucetId": "0xbc3054f006ce29941243d8f88682b50cfd95539375e2e6b464c44f51f4d1ced5",
   "tlofiMetadataId": "0xc1e8f2c1150634ca0ee07465798f8e971b60b4d8871437a94dac5efccc65f0bc",
-  "coinType": "0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1::tlofi::TLOFI",
   "width": 16,
   "height": 10,
   "strikeFee": "100000000000",
-  "publishTx": "see .publish.json (local)"
+  "createTx": "6FS9pSe3eJkaJ3Xps6F649MEWKC6T4sBZWqrYM4ho9gM",
+  "carveTx": "BRnVz8yppxSscqcYwyYEM8M4K3ohiRs7P6aRe69dR7Vw",
+  "retired": {
+    "packageIds": [
+      "0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1",
+      "0xf3dc728da7ea150deb0a5d9bb8c037d27b2a8e2985395530ce8d14ed8e376ef5"
+    ],
+    "glacierId": "0x359cb38c32ff1a04ee427fbf61581d485729c0f11502b940519d96744c402731"
+  }
 }

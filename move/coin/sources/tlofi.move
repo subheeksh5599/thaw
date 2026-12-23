@@ -1,7 +1,9 @@
 /// tLOFI: the testnet stand-in for $LOFI that THAW is played with.
+/// The live tLOFI was published inside the first THAW package and is still the coin in use.
+/// The glacier takes any coin type, so this module is only needed to start a fresh deployment.
 /// Anyone can claim a fixed amount from the shared faucet. It has no value.
 #[allow(lint(self_transfer))]
-module thaw::tlofi;
+module thaw_coin::tlofi;
 
 use sui::coin::{Self, Coin, TreasuryCap};
 
