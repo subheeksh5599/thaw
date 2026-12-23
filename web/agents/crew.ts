@@ -22,6 +22,7 @@ import {
   tlofiBalance,
 } from '../lib/thaw.ts';
 import { boardSummary, type Decision, lastError, think } from './brain.ts';
+import { log } from './log.ts';
 
 export const CREW = [
   { name: 'Frostbyte', model: 'openai/gpt-oss-20b', persona: 'a patient sniper. Only takes last hits on rich blocks that have 1 HP left. Dry humour.' },
@@ -79,7 +80,7 @@ export async function turn(agent: Agent, state: GlacierState, rivals: string[], 
   if (!miner || (await tlofiBalance(client, agent.addr)) < state.fee) {
     await send(agent.kp, onboardTx(!miner));
     miner = await findMiner(client, agent.addr);
-    console.log(`${agent.name}: topped up`);
+    log('joined', { agent: agent.name });
   }
   if (!miner) return moved;
   if (agent.name === 'Permafrost') {
@@ -87,10 +88,10 @@ export async function turn(agent: Agent, state: GlacierState, rivals: string[], 
     if (holes.length > state.blocks.length * (1 - REGROW_BELOW)) {
       const h = holes[Math.floor(Math.random() * holes.length)];
       try {
-        console.log(`${agent.name} regrow (${h.x},${h.y}) ${await send(agent.kp, regrowTx(h.id, state.fee))}`);
+        log('regrow', { agent: agent.name, x: h.x, y: h.y, digest: await send(agent.kp, regrowTx(h.id, state.fee)) });
         moved = true;
       } catch (e) {
-        console.log(`${agent.name}: ${(e as Error).message.slice(0, 120)}`);
+        log('move_failed', { agent: agent.name, error: (e as Error).message.slice(0, 160) }, 'warn');
       }
     }
   }
@@ -104,7 +105,7 @@ export async function turn(agent: Agent, state: GlacierState, rivals: string[], 
     decision = { ...plan, say: plan.say };
   } else {
     const brain = await think(agent.persona, boardSummary(state, miner, charges, rivals), agent.model);
-    if (!brain) console.log(`${agent.name}: brain offline (${lastError.slice(0, 60)}), using heuristic`);
+    if (!brain) log('model_failed', { agent: agent.name, error: lastError.slice(0, 160) }, 'warn');
     decision = brain ?? heuristic(state, charges);
     if (decision.action === 'strike') plans.set(agent.name, { ...decision, at: Date.now() });
   }
@@ -114,18 +115,18 @@ export async function turn(agent: Agent, state: GlacierState, rivals: string[], 
       const c = charges.find((k) => k.x === decision.x && k.y === decision.y) ?? charges[0];
       if (!c) return moved;
       const d = await send(agent.kp, blastTx(c, neighbours(state, c.x, c.y), miner.id));
-      console.log(`${agent.name} BLAST (${c.x},${c.y}) "${decision.say}" ${d}`);
+      log('blast', { agent: agent.name, x: c.x, y: c.y, say: decision.say, digest: d });
       moved = true;
     } else if (decision.action === 'strike') {
       const b = at(decision.x, decision.y);
       const target = b && !b.broken ? b : heuristicTarget(state);
       if (!target) return moved;
       const d = await send(agent.kp, strikeTx(target.id, miner.id, state.fee));
-      console.log(`${agent.name} strike (${target.x},${target.y}) hp${target.hp} "${decision.say}" ${d}`);
+      log('strike', { agent: agent.name, x: target.x, y: target.y, hp: target.hp, say: decision.say, digest: d });
       moved = true;
     }
   } catch (e) {
-    console.log(`${agent.name}: ${(e as Error).message.slice(0, 120)}`);
+    log('move_failed', { agent: agent.name, error: (e as Error).message.slice(0, 160) }, 'warn');
   }
   return moved;
 }

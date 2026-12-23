@@ -31,6 +31,14 @@ export function moveDelay(bank: bigint, lastHumanMs: number, now: number): numbe
   return now - lastHumanMs < HUMAN_MS && bank > 2n * BANK_FLOOR ? BUSY_MS : IDLE_MS;
 }
 
+/** A standby takes over when the crew has been silent this long, works for LEASE_MS, then goes quiet and looks again. */
+export const SILENT_MS = 5 * 60_000;
+export const LEASE_MS = 10 * 60_000;
+
+export function standbyMayAct(leaseUntil: number, lastCrewMove: number, now: number) {
+  return now < leaseUntil || now - lastCrewMove >= SILENT_MS;
+}
+
 export function wantsFaucet(bank: bigint, lastAskMs: number, now: number) {
   return bank < BANK_LOW && now - lastAskMs >= FAUCET_MS;
 }

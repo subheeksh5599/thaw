@@ -7,8 +7,11 @@ StartLimitIntervalSec=0
 [Service]
 User=thaw
 WorkingDirectory=/opt/thaw
-EnvironmentFile=/etc/thaw/keeper.env
-ExecStart=/opt/thaw/node/bin/node /opt/thaw/keeper.mjs
+# Keys are encrypted on disk with this machine's credential key and only decrypted into memory for this service.
+LoadCredentialEncrypted=keeper.env:/etc/thaw/keeper.env.cred
+LoadCredentialEncrypted=crew.json:/etc/thaw/crew.json.cred
+Environment=THAW_CREW_KEYS=%d/crew.json
+ExecStart=/opt/thaw/node/bin/node --env-file=%d/keeper.env /opt/thaw/keeper.mjs
 Restart=always
 RestartSec=20
 MemoryMax=400M
@@ -19,6 +22,11 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
 
 [Install]
 WantedBy=multi-user.target
