@@ -1,7 +1,7 @@
-// Reads that need an index (every miner, one player's history) come from Sui's public GraphQL service.
-// THAW keeps no database: the leaderboard is the Miner objects themselves.
-import { GLACIER_ID, GRAPHQL_URL, MINER_TYPE, PACKAGE_ID, TYPES_PACKAGE_ID } from './deployment.ts';
-import { type GameEvent, parseEvent } from './thaw.ts';
+// Reads that need an index (every miner, one player's history). They run on the server behind app/api, where one
+// answer is cached for everyone. THAW keeps no database: the leaderboard is the Miner objects themselves.
+import { GLACIER_ID, GRAPHQL_URL, MINER_TYPE, PACKAGE_ID, REGISTRY_ID, TYPES_PACKAGE_ID } from './deployment.ts';
+import { type Client, type GameEvent, parseEvent } from './thaw.ts';
 
 async function gql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const r = await fetch(GRAPHQL_URL, {
@@ -35,7 +35,12 @@ export function rankMiners(nodes: MinerNode[]): Rank[] {
   return [...by.values()].filter((r) => r.strikes > 0).sort((a, b) => (a.won === b.won ? b.breaks - a.breaks || b.strikes - a.strikes : a.won < b.won ? 1 : -1));
 }
 
-export async function leaderboard(): Promise<Rank[]> {
+/** All miners. If the GraphQL index is down, the on-chain registry of miners is walked on a fullnode instead. */
+export async function leaderboard(client: Client): Promise<Rank[]> {
+  return rankMiners(await fromIndex().catch(() => fromRegistry(client)));
+}
+
+async function fromIndex(): Promise<MinerNode[]> {
   const nodes: MinerNode[] = [];
   let after: string | null = null;
   // 50 a page; 40 pages is far more miners than testnet has
@@ -53,7 +58,27 @@ export async function leaderboard(): Promise<Rank[]> {
     if (!d.objects.pageInfo.hasNextPage) break;
     after = d.objects.pageInfo.endCursor;
   }
-  return rankMiners(nodes);
+  return nodes;
+}
+
+export async function fromRegistry(client: Client): Promise<MinerNode[]> {
+  const reg = await client.core.getObject({ objectId: REGISTRY_ID, include: { json: true } });
+  const table = ((reg.object.json as { miners: { id: string | { id: string } } }).miners.id);
+  const parentId = typeof table === 'string' ? table : table.id;
+  const entries: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: Awaited<ReturnType<typeof client.core.listDynamicFields>> = await client.core.listDynamicFields({ parentId, cursor, limit: 50 });
+    entries.push(...page.dynamicFields.map((f) => f.fieldId));
+    cursor = page.hasNextPage ? page.cursor : null;
+  } while (cursor && entries.length < 2000);
+  const read = async (ids: string[]) => {
+    const pages = [];
+    for (let i = 0; i < ids.length; i += 50) pages.push(client.core.getObjects({ objectIds: ids.slice(i, i + 50), include: { json: true } }));
+    return (await Promise.all(pages)).flatMap((p) => p.objects.flatMap((o) => (o instanceof Error || !o.json ? [] : [o.json as Record<string, string>])));
+  };
+  const owners = new Map((await read(entries)).map((f) => [f.value, f.name]));
+  return (await read([...owners.keys()])).map((json) => ({ owner: { address: { address: owners.get(json.id) ?? '' } }, asMoveObject: { contents: { json } } }));
 }
 
 export type Move = GameEvent & { at: number };

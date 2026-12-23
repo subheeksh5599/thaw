@@ -1,7 +1,7 @@
 // Glacier upkeep, used by the keeper and by the manual scripts: refill pots, pack holes, move gas money.
 import type { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { Transaction, coinWithBalance } from '@mysten/sui/transactions';
-import { FAUCET_ID, PACKAGE_ID } from './deployment.ts';
+import { COIN_PACKAGE_ID, COIN_TYPE, FAUCET_ID, GLACIER_ID, PACKAGE_ID } from './deployment.ts';
 import type { Block, Client } from './thaw.ts';
 
 async function run(client: Client, signer: Ed25519Keypair, tx: Transaction) {
@@ -22,26 +22,26 @@ export async function seedPots(client: Client, signer: Ed25519Keypair, blocks: B
   const total = amounts.reduce((a, b) => a + b, 0);
   const tx = new Transaction();
   const [main, ...rest] = Array.from({ length: Math.ceil(total / 100_000) }, () =>
-    tx.moveCall({ target: `${PACKAGE_ID}::tlofi::claim`, arguments: [tx.object(FAUCET_ID)] }),
+    tx.moveCall({ target: `${COIN_PACKAGE_ID}::tlofi::claim`, arguments: [tx.object(FAUCET_ID)] }),
   );
   if (rest.length) tx.mergeCoins(main, rest);
   picks.forEach((b, i) => {
     const [part] = tx.splitCoins(main, [BigInt(amounts[i]) * 1_000_000_000n]);
-    tx.moveCall({ target: `${PACKAGE_ID}::glacier::seed`, arguments: [tx.object(b.id), part] });
+    tx.moveCall({ target: `${PACKAGE_ID}::glacier::seed`, typeArguments: [COIN_TYPE], arguments: [tx.object(GLACIER_ID), tx.object(b.id), part] });
   });
   tx.transferObjects([main], signer.toSuiAddress());
   return { digest: await run(client, signer, tx), count: picks.length, total };
 }
 
 /** Pack up to 40 holes in one transaction. A hole younger than a minute aborts the whole batch. */
-export async function packHoles(client: Client, signer: Ed25519Keypair, holes: Block[]) {
+export async function packHoles(client: Client, signer: Ed25519Keypair, holes: Block[], fee: bigint) {
   const batch = holes.slice(0, 40);
   if (!batch.length) return null;
   const tx = new Transaction();
-  const snow = tx.moveCall({ target: `${PACKAGE_ID}::tlofi::claim`, arguments: [tx.object(FAUCET_ID)] });
-  const fees = tx.splitCoins(snow, batch.map((b) => b.fee));
+  const snow = tx.moveCall({ target: `${COIN_PACKAGE_ID}::tlofi::claim`, arguments: [tx.object(FAUCET_ID)] });
+  const fees = tx.splitCoins(snow, batch.map(() => fee));
   batch.forEach((b, k) => {
-    tx.moveCall({ target: `${PACKAGE_ID}::glacier::regrow`, arguments: [tx.object(b.id), fees[k], tx.object.clock()] });
+    tx.moveCall({ target: `${PACKAGE_ID}::glacier::regrow`, typeArguments: [COIN_TYPE], arguments: [tx.object(GLACIER_ID), tx.object(b.id), fees[k], tx.object.clock()] });
   });
   tx.transferObjects([snow], signer.toSuiAddress());
   return { digest: await run(client, signer, tx), count: batch.length };

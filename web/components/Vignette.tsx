@@ -6,7 +6,7 @@ import { Tile } from './Board';
 const W = 16;
 const H = 10;
 const block = (x: number, y: number, over: Partial<Block> = {}): Block => ({
-  id: `${x}-${y}`, x, y, hp: 3, maxHp: 3, pot: 0n, broken: false, strikes: 0, refreezes: 0, fee: 0n, version: '0', ...over,
+  id: `${x}-${y}`, x, y, hp: 3, maxHp: 3, pot: 0n, broken: false, strikes: 0, refreezes: 0, version: '0', ...over,
 });
 
 /** Illustration of one outcome, drawn with the same blocks the game uses. */

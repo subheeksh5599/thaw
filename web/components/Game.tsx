@@ -275,12 +275,14 @@ export default function Game() {
     if (!ready || !el || !state || !block) return;
     el.scrollLeft = ((block.x + 0.5) / state.width) * el.scrollWidth - el.clientWidth / 2;
     // only when the board first appears
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
+  const tick = Math.floor(now / 5000);
   const rivals = useMemo(() => {
-    const cut = Math.floor(now / 5000) * 5000 - 45_000;
+    const cut = tick * 5000 - 45_000;
     return Object.values(live).filter((r) => r.addr !== me && r.at > cut);
-  }, [live, me, Math.floor(now / 5000)]);
+  }, [live, me, tick]);
 
   const stats = useMemo(() => {
     if (!state) return null;
@@ -324,6 +326,11 @@ export default function Game() {
       <main className="main">
         <section className="scene">
           <Outage lastOk={lastOk} />
+          {state?.paused && (
+            <p className="outage" role="status">
+              THAW is paused right now. Your miner and coins are safe.
+            </p>
+          )}
           <div className="scroller" ref={scroller}>
             {state ? (
               <Board

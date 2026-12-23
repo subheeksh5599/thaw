@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { EXPLORER } from '@/lib/deployment.ts';
 import { AGENTS, ago, line, who } from '@/lib/names.ts';
-import { leaderboard, type Move, playerMoves, type Rank } from '@/lib/query.ts';
+import type { Move, Rank } from '@/lib/query.ts';
 import { fmtTlofi, makeClient, tlofiBalance } from '@/lib/thaw.ts';
+import { getApi } from '@/lib/wire.ts';
 import { SiteNav, usePlayer } from './Account';
 import { AGENT_HAT, Coin, Miner, Token } from './Art';
 
@@ -20,7 +21,7 @@ export default function PlayerPage({ address }: { address: string }) {
 
   const load = useCallback(async () => {
     try {
-      const [ranks, balance, moves] = await Promise.all([leaderboard(), tlofiBalance(client, address), playerMoves(address)]);
+      const [ranks, balance, moves] = await Promise.all([getApi<Rank[]>('/api/leaderboard'), tlofiBalance(client, address), getApi<Move[]>(`/api/player/${address}`)]);
       const i = ranks.findIndex((r) => r.owner === address);
       setData({ rank: i + 1, of: ranks.length, stats: ranks[i] ?? null, balance, moves });
       setFailed(false);

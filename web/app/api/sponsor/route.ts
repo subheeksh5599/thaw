@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Limiter } from '@/lib/limit.ts';
+import { foreignOrigin } from '@/lib/origin.ts';
 import { sponsor } from '@/lib/sponsor.ts';
 import { makeClient } from '@/lib/thaw.ts';
 
@@ -12,6 +13,7 @@ const perIp = new Limiter(80, 60_000);
 const perIpHour = new Limiter(1200, 60 * 60_000);
 
 export async function POST(req: Request) {
+  if (foreignOrigin(req)) return NextResponse.json({ error: 'THAW only pays for moves made on its own site.' }, { status: 403 });
   try {
     const { kind, sender } = (await req.json()) as { kind?: string; sender?: string };
     if (!kind || !sender || kind.length > 20_000 || !/^0x[0-9a-f]{64}$/.test(sender)) {

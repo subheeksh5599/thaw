@@ -3,7 +3,7 @@
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import type { Transaction } from '@mysten/sui/transactions';
 import { fromBase64, toBase64 } from '@mysten/sui/utils';
-import type { Client } from './thaw.ts';
+import { type Client, findCharges, findMiner, moveTx, tlofiBalance } from './thaw.ts';
 
 const KEY = 'thaw.guest.v1';
 
@@ -19,8 +19,35 @@ export function createGuest(): Ed25519Keypair {
   return kp;
 }
 
-export function forgetGuest() {
-  window.localStorage.removeItem(KEY);
+/** Replace this browser's guest with a backed-up key. */
+export function importGuest(secret: string): Ed25519Keypair {
+  const kp = (() => {
+    try {
+      return Ed25519Keypair.fromSecretKey(secret.trim());
+    } catch {
+      throw new Error('That is not a Sui private key. It starts with suiprivkey1.');
+    }
+  })();
+  window.localStorage.setItem(KEY, kp.getSecretKey());
+  return kp;
+}
+
+/** What a guest could bring to a wallet, or null if there is nothing. */
+export async function guestLuggage(client: Client, guest: string) {
+  const [miner, charges, coins] = await Promise.all([findMiner(client, guest), findCharges(client, guest), tlofiBalance(client, guest)]);
+  return miner || charges.length || coins > 0n ? { miner, charges, coins } : null;
+}
+
+/** Move the guest's miner, coins and charges to a wallet. A wallet that already has a miner keeps its own. */
+export async function moveGuest(client: Client, guest: Ed25519Keypair, wallet: string) {
+  const [bag, own] = await Promise.all([guestLuggage(client, guest.toSuiAddress()), findMiner(client, wallet)]);
+  if (!bag) throw new Error('This guest has nothing left to move.');
+  if (bag.miner && !own && bag.miner.frozenUntilMs > Date.now()) throw new Error('Your guest miner is frozen. Try again in a few seconds.');
+  const minerId = own ? undefined : bag.miner?.id;
+  if (!minerId && bag.coins === 0n && !bag.charges.length) throw new Error('Your wallet already has a miner, and this guest has nothing else to move.');
+  const { digest } = await executeSponsored(client, guestPlayer(guest), moveTx(wallet, { minerId, coins: bag.coins, charges: bag.charges }));
+  await client.core.waitForTransaction({ digest });
+  return { digest, movedMiner: Boolean(minerId) };
 }
 
 /** Whoever signs: a guest key or a connected wallet. */
@@ -66,10 +93,13 @@ export async function executeSponsored(client: Client, player: Player, tx: Trans
 const ABORTS: Record<string, string> = {
   '2': 'That block is already broken.',
   '3': 'You are frozen. Wait for the thaw.',
-  '4': 'Wrong strike fee.',
+  '4': 'The strike fee just changed. Try again.',
   '5': 'That block is not next to the fault line.',
   '9': 'That block is still standing.',
   '10': 'This hole is too fresh. Snow holds one minute after the break.',
+  '11': 'THAW was just upgraded. Reload the page.',
+  '12': 'THAW is paused right now. Try again later.',
+  '13': 'That address already has a miner.',
 };
 
 export function explainAbort(raw: string): string {

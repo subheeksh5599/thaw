@@ -33,10 +33,10 @@ const NONE: never[] = [];
 const NO_FX: Record<string, Fx> = {};
 const EMPTY = new Set<string>();
 
-type TileProps = { b: Block; w: number; h: number; sel: boolean; busy: boolean; maxPot: bigint; fxAt: number; fxKind?: string; interactive: boolean; onPick?: (b: Block) => void };
+type TileProps = { b: Block; w: number; h: number; sel: boolean; busy: boolean; maxPot: bigint; small?: bigint; fxAt: number; fxKind?: string; interactive: boolean; onPick?: (b: Block) => void };
 
 export const Tile = memo(
-  function Tile({ b, w, h, sel, busy, maxPot, fxAt, fxKind, interactive, onPick }: TileProps) {
+  function Tile({ b, w, h, sel, busy, maxPot, small = 0n, fxAt, fxKind, interactive, onPick }: TileProps) {
     const g = useMemo(() => shapeOf(b.x, b.y, w, h), [b.x, b.y, w, h]);
     const c = iceColors(b.y, h);
     const press = interactive
@@ -84,11 +84,11 @@ export const Tile = memo(
           <g className="loot">
             {/* the bottom row sits in the water, so its numbers move up */}
             <g transform={b.y === h - 1 ? 'translate(0 -11)' : undefined}>
-            <g transform={`translate(${g.c[0] - 12 * r} ${g.c[1] - (b.pot > b.fee * 5n ? 9 : 0) - 12 * r}) scale(${r})`}>
+            <g transform={`translate(${g.c[0] - 12 * r} ${g.c[1] - (b.pot > small ? 9 : 0) - 12 * r}) scale(${r})`}>
               <CoinArt />
             </g>
             {/* a lone strike fee is just a small coin; a number means there is something worth mining */}
-            {b.pot > b.fee * 5n && (
+            {b.pot > small && (
               <text x={g.c[0]} y={g.c[1] + 27} className="pot">
                 {fmtTlofi(b.pot)}
               </text>
@@ -190,6 +190,7 @@ function BoardImpl({ state, fx = NO_FX, charges = NONE, rivals = NONE, pending =
             sel={b.id === selected}
             busy={pending.has(b.id)}
             maxPot={maxPot}
+            small={state.fee * 5n}
             fxAt={f?.at ?? 0}
             fxKind={f?.kind}
             interactive={interactive}

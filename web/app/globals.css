@@ -538,6 +538,46 @@ button {
   text-underline-offset: 4px;
 }
 
+.account .secret {
+  padding: 10px 12px;
+  border: 2px dashed var(--ink-2);
+  border-radius: 10px;
+  user-select: all;
+}
+
+.account .hot + .btn,
+.move .btn {
+  margin-top: 12px;
+}
+
+.move {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--sky-2);
+}
+
+.restore {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.restore input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: var(--line);
+  border-radius: 10px;
+  font: inherit;
+}
+
+.receipt {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fff0c2;
+}
+
 .sheet .wallets {
   gap: 10px;
   margin: 14px 0 0;

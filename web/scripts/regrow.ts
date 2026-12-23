@@ -5,11 +5,12 @@ import { makeClient, readGlacier } from '../lib/thaw.ts';
 import { packHoles } from '../lib/upkeep.ts';
 
 const client = makeClient();
-const holes = (await readGlacier(client)).blocks.filter((b) => b.broken);
+const { blocks, fee } = await readGlacier(client);
+const holes = blocks.filter((b) => b.broken);
 let done = 0;
 for (let i = 0; i < holes.length; i += 40) {
   try {
-    const r = await packHoles(client, loadSponsor(), holes.slice(i, i + 40));
+    const r = await packHoles(client, loadSponsor(), holes.slice(i, i + 40), fee);
     done += r?.count ?? 0;
     console.log(`regrew ${r?.count}`, r?.digest);
   } catch {

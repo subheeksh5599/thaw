@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AGENTS, who } from '@/lib/names.ts';
-import { leaderboard, type Rank } from '@/lib/query.ts';
+import type { Rank } from '@/lib/query.ts';
 import { fmtTlofi } from '@/lib/thaw.ts';
+import { getApi } from '@/lib/wire.ts';
 import { SiteNav, usePlayer } from './Account';
 import { Coin, Token } from './Art';
 
@@ -19,7 +20,7 @@ export default function Leaderboard() {
 
   const load = useCallback(async () => {
     try {
-      setRanks(await leaderboard());
+      setRanks(await getApi<Rank[]>('/api/leaderboard'));
       setFailed(false);
     } catch {
       setFailed(true);
@@ -43,7 +44,7 @@ export default function Leaderboard() {
         </p>
         {failed && (
           <p className="outage" role="status">
-            {ranks ? "Sui's index stopped answering, so this list may be out of date." : "Can't reach Sui's index right now. Trying again…"}
+            {ranks ? "Sui stopped answering, so this list may be out of date." : "Can't reach Sui right now. Trying again…"}
           </p>
         )}
         {!ranks && !failed && <p className="note">Reading miners from Sui…</p>}

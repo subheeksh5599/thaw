@@ -2,20 +2,26 @@
 import { decodeSuiPrivateKey } from '@mysten/sui/cryptography';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { Transaction } from '@mysten/sui/transactions';
-import { fromBase64, toBase64 } from '@mysten/sui/utils';
-import { PACKAGE_ID } from './deployment.ts';
-import type { Client } from './thaw.ts';
+import { fromBase64, normalizeStructTag, toBase64 } from '@mysten/sui/utils';
+import { COIN_PACKAGE_ID, COIN_TYPE, PACKAGE_ID } from './deployment.ts';
+import { type Client, MOVE_CHARGES } from './thaw.ts';
 
 const GAS_BUDGET = 20_000_000n; // 0.02 SUI cap per transaction; real ones cost up to 0.005
 /** Functions the sponsor pays for, and how often each may appear in one transaction. */
 const ALLOWED: Record<string, number> = {
-  'tlofi::claim_to_sender': 1,
-  'glacier::join': 1,
-  'glacier::strike': 1,
-  'glacier::blast2': 1,
-  'glacier::blast3': 1,
-  'glacier::blast4': 1,
-  'glacier::regrow': 1,
+  [`${COIN_PACKAGE_ID}::tlofi::claim_to_sender`]: 1,
+  ...Object.fromEntries(['join', 'strike', 'blast2', 'blast3', 'blast4', 'regrow', 'move_miner', 'move_coins'].map((f) => [`${PACKAGE_ID}::glacier::${f}`, 1])),
+  [`${PACKAGE_ID}::glacier::move_charge`]: MOVE_CHARGES,
+};
+
+const FRAMEWORK = `0x${'2'.padStart(64, '0')}`;
+/** What the SDK adds when it gathers the exact amount from a player's coins. Sponsored for tLOFI only. */
+const COIN_HELPERS: Record<string, number> = {
+  [`${FRAMEWORK}::coin::destroy_zero`]: 1,
+  [`${FRAMEWORK}::coin::redeem_funds`]: 1,
+  [`${FRAMEWORK}::coin::into_balance`]: 1,
+  [`${FRAMEWORK}::coin::send_funds`]: 1,
+  [`${FRAMEWORK}::balance::redeem_funds`]: 1,
 };
 
 /** The website uses THAW_SPONSOR_KEY, a small capped wallet. Scripts and the keeper use SPONSOR_SECRET_KEY. */
@@ -44,10 +50,11 @@ export function assertThawOnly(tx: Transaction) {
   for (const c of commands) {
     switch (c.$kind) {
       case 'MoveCall': {
-        const pkg = c.MoveCall.package;
-        const key = `${c.MoveCall.module}::${c.MoveCall.function}`;
-        const max = Object.hasOwn(ALLOWED, key) ? ALLOWED[key] : 0;
-        if (pkg !== PACKAGE_ID || !max) throw new Error(`call not sponsored: ${pkg}::${key}`);
+        const key = `${c.MoveCall.package}::${c.MoveCall.module}::${c.MoveCall.function}`;
+        const types = c.MoveCall.typeArguments;
+        const helper = Object.hasOwn(COIN_HELPERS, key) && types.length === 1 && normalizeStructTag(types[0]) === normalizeStructTag(COIN_TYPE);
+        const max = Object.hasOwn(ALLOWED, key) ? ALLOWED[key] : helper ? COIN_HELPERS[key] : 0;
+        if (!max) throw new Error(`call not sponsored: ${key}`);
         used[key] = (used[key] ?? 0) + 1;
         if (used[key] > max) throw new Error(`too many calls to ${key}`);
         noGas(c.MoveCall.arguments);

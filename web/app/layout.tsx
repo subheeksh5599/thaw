@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Figtree, Titan_One } from 'next/font/google';
+import { SITE_URL } from '@/lib/deployment.ts';
 import './globals.css';
 
 const display = Titan_One({ subsets: ['latin'], weight: '400', variable: '--font-display' });
@@ -9,7 +10,7 @@ const title = 'THAW: mine the glacier with Lofi the Yeti';
 const description = 'A live mining game on Sui. Every ice block is its own object, and on-chain randomness decides what the last hit wins.';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://thaw-tan.vercel.app'),
+  metadataBase: new URL(SITE_URL),
   title,
   description,
   openGraph: { title, description, type: 'website' },

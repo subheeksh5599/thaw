@@ -13,6 +13,7 @@ import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import type { Transaction } from '@mysten/sui/transactions';
 import { fromBase64, toBase64 } from '@mysten/sui/utils';
 import { z } from 'zod';
+import { SITE_URL } from '../lib/deployment.ts';
 import { explainAbort } from '../lib/guest.ts';
 import { sponsor } from '../lib/sponsor.ts';
 import {
@@ -60,7 +61,7 @@ async function send(tx: Transaction) {
 
 /** Without a local sponsor key, use the hosted THAW sponsor (same allowlist). */
 async function remoteSponsor(kind: string): Promise<{ bytes: string; sponsorSignature: string }> {
-  const url = `${process.env.THAW_URL ?? 'https://thaw-tan.vercel.app'}/api/sponsor`;
+  const url = `${process.env.THAW_URL ?? SITE_URL}/api/sponsor`;
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, sender: me }) });
   const body = (await r.json()) as { bytes?: string; sponsorSignature?: string; error?: string };
   if (!r.ok || !body.bytes || !body.sponsorSignature) throw new Error(body.error ?? `sponsor ${r.status}`);

@@ -1,18 +1,21 @@
 // Chain logic shared by the web app and the AI agents (plain TS, no React, runs in Node too).
+import { GrpcWebFetchTransport } from '@protobuf-ts/grpcweb-transport';
 import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { Transaction, coinWithBalance } from '@mysten/sui/transactions';
 import {
   CHARGE_TYPE,
+  COIN_PACKAGE_ID,
   COIN_TYPE,
   DECIMALS,
   FAUCET_ID,
   GLACIER_ID,
-  GRPC_URL,
+  GRPC_URLS,
   MINER_TYPE,
   NETWORK,
   PACKAGE_ID,
-  TYPES_PACKAGE_ID,
+  REGISTRY_ID,
 } from './deployment.ts';
+import { failoverFetch } from './rpc.ts';
 
 export type Block = {
   id: string;
@@ -24,11 +27,10 @@ export type Block = {
   broken: boolean;
   strikes: number;
   refreezes: number;
-  fee: bigint;
   version: string;
 };
 
-export type GlacierState = { width: number; height: number; fee: bigint; blocks: Block[] };
+export type GlacierState = { width: number; height: number; fee: bigint; paused: boolean; blocks: Block[] };
 
 export type Miner = {
   id: string;
@@ -52,7 +54,10 @@ export type GameEvent =
   | { kind: 'seeded'; digest: string; checkpoint?: string; block: string; amount: bigint };
 
 export function makeClient() {
-  return new SuiGrpcClient({ network: NETWORK, baseUrl: GRPC_URL });
+  return new SuiGrpcClient({
+    network: NETWORK,
+    transport: new GrpcWebFetchTransport({ baseUrl: GRPC_URLS[0], fetch: failoverFetch(GRPC_URLS) }),
+  });
 }
 
 export type Client = ReturnType<typeof makeClient>;
@@ -73,15 +78,11 @@ export function fmtTlofi(raw: bigint): string {
 }
 
 let cachedIds: string[] | null = null;
-let cachedMeta: { width: number; height: number; fee: bigint } | null = null;
 
 export async function readGlacier(client: Client): Promise<GlacierState> {
-  if (!cachedIds || !cachedMeta) {
-    const g = await client.core.getObject({ objectId: GLACIER_ID, include: { json: true } });
-    const j = g.object.json as Record<string, unknown>;
-    cachedIds = j.blocks as string[];
-    cachedMeta = { width: n(j.width), height: n(j.height), fee: b(j.strike_fee) };
-  }
+  // The glacier itself is read every time: the admin can pause it or change the fee.
+  const meta = client.core.getObject({ objectId: GLACIER_ID, include: { json: true } }).then((g) => g.object.json as Record<string, unknown>);
+  cachedIds ??= (await meta).blocks as string[];
   const ids = cachedIds;
   const pages: Promise<Block[]>[] = [];
   for (let i = 0; i < ids.length; i += 50) {
@@ -102,7 +103,6 @@ export async function readGlacier(client: Client): Promise<GlacierState> {
               broken: Boolean(j.broken),
               strikes: n(j.strikes),
               refreezes: n(j.refreezes),
-              fee: b(j.strike_fee),
               version: o.version,
             },
           ];
@@ -110,8 +110,8 @@ export async function readGlacier(client: Client): Promise<GlacierState> {
       ),
     );
   }
-  const blocks = (await Promise.all(pages)).flat();
-  return { ...cachedMeta, blocks };
+  const [j, ...rows] = await Promise.all([meta, ...pages]);
+  return { width: n(j.width), height: n(j.height), fee: b((j.params as Record<string, unknown>).strike_fee), paused: Boolean(j.paused), blocks: rows.flat() };
 }
 
 export async function findMiner(client: Client, owner: string): Promise<Miner | null> {
@@ -151,11 +151,14 @@ export async function suiBalance(client: Client, owner: string): Promise<bigint>
 
 // === Transaction builders (return a Transaction with no sender/gas set) ===
 
+/** The glacier's coin type, passed to every call. */
+const T = [COIN_TYPE];
+
 /** Claim tLOFI from the faucet and/or create a Miner. */
 export function onboardTx(withMiner: boolean, withClaim = true) {
   const tx = new Transaction();
-  if (withClaim) tx.moveCall({ target: `${PACKAGE_ID}::tlofi::claim_to_sender`, arguments: [tx.object(FAUCET_ID)] });
-  if (withMiner) tx.moveCall({ target: `${PACKAGE_ID}::glacier::join`, arguments: [tx.object(GLACIER_ID)] });
+  if (withClaim) tx.moveCall({ target: `${COIN_PACKAGE_ID}::tlofi::claim_to_sender`, arguments: [tx.object(FAUCET_ID)] });
+  if (withMiner) tx.moveCall({ target: `${PACKAGE_ID}::glacier::join`, typeArguments: T, arguments: [tx.object(GLACIER_ID), tx.object(REGISTRY_ID)] });
   return tx;
 }
 
@@ -164,7 +167,8 @@ export function strikeTx(blockId: string, minerId: string, fee: bigint) {
   const pay = coinWithBalance({ type: COIN_TYPE, balance: fee });
   tx.moveCall({
     target: `${PACKAGE_ID}::glacier::strike`,
-    arguments: [tx.object(blockId), tx.object(minerId), pay, tx.object.random(), tx.object.clock()],
+    typeArguments: T,
+    arguments: [tx.object(GLACIER_ID), tx.object(blockId), tx.object(minerId), pay, tx.object.random(), tx.object.clock()],
   });
   return tx;
 }
@@ -173,7 +177,7 @@ export function strikeTx(blockId: string, minerId: string, fee: bigint) {
 export function regrowTx(blockId: string, fee: bigint) {
   const tx = new Transaction();
   const pay = coinWithBalance({ type: COIN_TYPE, balance: fee });
-  tx.moveCall({ target: `${PACKAGE_ID}::glacier::regrow`, arguments: [tx.object(blockId), pay, tx.object.clock()] });
+  tx.moveCall({ target: `${PACKAGE_ID}::glacier::regrow`, typeArguments: T, arguments: [tx.object(GLACIER_ID), tx.object(blockId), pay, tx.object.clock()] });
   return tx;
 }
 
@@ -188,7 +192,9 @@ export function blastTx(charge: Charge, targets: Block[], minerId: string) {
   const tx = new Transaction();
   tx.moveCall({
     target: `${PACKAGE_ID}::glacier::blast${targets.length}`,
+    typeArguments: T,
     arguments: [
+      tx.object(GLACIER_ID),
       tx.object(charge.id),
       ...targets.map((t) => tx.object(t.id)),
       tx.object(minerId),
@@ -199,12 +205,31 @@ export function blastTx(charge: Charge, targets: Block[], minerId: string) {
   return tx;
 }
 
+/** How many charges fit in one move; the sponsor allows this many. */
+export const MOVE_CHARGES = 5;
+
+/** Move a guest's miner, coins and charges to another address. Signed by the guest. */
+export function moveTx(to: string, what: { minerId?: string; coins: bigint; charges: Charge[] }) {
+  const tx = new Transaction();
+  const g = () => tx.object(GLACIER_ID);
+  if (what.minerId) {
+    tx.moveCall({ target: `${PACKAGE_ID}::glacier::move_miner`, typeArguments: T, arguments: [g(), tx.object(REGISTRY_ID), tx.object(what.minerId), tx.pure.address(to), tx.object.clock()] });
+  }
+  if (what.coins > 0n) {
+    tx.moveCall({ target: `${PACKAGE_ID}::glacier::move_coins`, typeArguments: T, arguments: [g(), coinWithBalance({ type: COIN_TYPE, balance: what.coins }), tx.pure.address(to)] });
+  }
+  for (const c of what.charges.slice(0, MOVE_CHARGES)) {
+    tx.moveCall({ target: `${PACKAGE_ID}::glacier::move_charge`, typeArguments: T, arguments: [g(), tx.object(c.id), tx.pure.address(to)] });
+  }
+  return tx;
+}
+
 /** A bare glacier to draw while the chain is loading: right shape, no numbers. */
 export function blankGlacier(width = 16, height = 10): GlacierState {
   const blocks = Array.from({ length: width * height }, (_, i) => ({
-    id: `blank-${i}`, x: i % width, y: Math.floor(i / width), hp: 1, maxHp: 1, pot: 0n, broken: false, strikes: 0, refreezes: 0, fee: 0n, version: '0',
+    id: `blank-${i}`, x: i % width, y: Math.floor(i / width), hp: 1, maxHp: 1, pot: 0n, broken: false, strikes: 0, refreezes: 0, version: '0',
   }));
-  return { width, height, fee: 0n, blocks };
+  return { width, height, fee: 0n, paused: false, blocks };
 }
 
 // === Events ===
@@ -241,32 +266,30 @@ export async function recentEvents(client: Client, limit = 40): Promise<GameEven
 
 export type Claim = { digest: string; at: number; by: string; amount: bigint };
 
-/** Latest faucet claims, read from the transactions themselves. Covers calls through either package version. */
+/** Latest faucet claims, read from the transactions themselves. */
 export async function recentClaims(client: Client, max = 12): Promise<Claim[]> {
-  const read = async (pkg: string): Promise<Claim[]> => {
-    for (const limit of [20, 8, 3, 1]) {
-      try {
-        const r = await client.core.listTransactions({
-          filter: { function: `${pkg}::tlofi::claim_to_sender` },
-          limit,
-          order: 'descending',
-          include: { transaction: true, balanceChanges: true },
-        });
-        return r.transactions.flatMap((t) => {
+  for (const limit of [20, 8, 3, 1]) {
+    try {
+      const r = await client.core.listTransactions({
+        filter: { function: `${COIN_PACKAGE_ID}::tlofi::claim_to_sender` },
+        limit,
+        order: 'descending',
+        include: { transaction: true, balanceChanges: true },
+      });
+      return r.transactions
+        .flatMap((t) => {
           if (t.$kind !== 'Transaction') return [];
           const by = t.Transaction.transaction.sender;
           const got = t.Transaction.balanceChanges.find((c) => c.address === by && c.coinType === COIN_TYPE);
           if (!by || !got || BigInt(got.amount) <= 0n) return [];
           return [{ digest: t.Transaction.digest, at: Number(t.Transaction.timestampMs ?? 0), by, amount: BigInt(got.amount) }];
-        });
-      } catch {
-        // the scan reached pruned history: ask for fewer
-      }
+        })
+        .slice(0, max);
+    } catch {
+      // the scan reached pruned history: ask for fewer
     }
-    return [];
-  };
-  const pages = await Promise.all([...new Set([PACKAGE_ID, TYPES_PACKAGE_ID])].map(read));
-  return pages.flat().sort((a, b) => b.at - a.at).slice(0, max);
+  }
+  return [];
 }
 
 /**

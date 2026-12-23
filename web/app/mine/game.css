@@ -346,13 +346,6 @@
   font-size: 18px;
 }
 
-.receipt {
-  margin-top: 14px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #fff0c2;
-}
-
 .claims {
   display: grid;
   gap: 4px;

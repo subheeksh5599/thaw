@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Transaction } from '@mysten/sui/transactions';
-import { PACKAGE_ID } from '../lib/deployment.ts';
+import { COIN_PACKAGE_ID, COIN_TYPE, PACKAGE_ID } from '../lib/deployment.ts';
 import { explainAbort } from '../lib/guest.ts';
 import { assertThawOnly } from '../lib/sponsor.ts';
-import { blastTx, neighbours, onboardTx, parseEvent, regrowTx, strikeTx, type GlacierState } from '../lib/thaw.ts';
+import { blastTx, moveTx, neighbours, onboardTx, parseEvent, regrowTx, strikeTx, type GlacierState } from '../lib/thaw.ts';
 
 const ID = (n: number) => `0x${n.toString(16).padStart(64, '0')}`;
 
@@ -27,6 +27,29 @@ function paid(tx: Transaction) {
 
 test('sponsors a strike paid with tLOFI', () => {
   assert.doesNotThrow(() => assertThawOnly(paid(strikeTx(ID(1), ID(2), 100n))));
+});
+
+test('sponsors moving a guest to a wallet, with up to five charges', () => {
+  const charges = Array.from({ length: 9 }, (_, i) => ({ id: ID(20 + i), x: 0, y: 0 }));
+  const tx = moveTx(ID(5), { minerId: ID(2), coins: 0n, charges });
+  assert.equal(tx.getData().commands.length, 1 + 5);
+  assert.doesNotThrow(() => assertThawOnly(tx));
+});
+
+test('sponsors clearing the empty coin left by an exact payment, for tLOFI only', () => {
+  const clear = (type: string) => {
+    const tx = new Transaction();
+    tx.moveCall({ target: '0x2::coin::destroy_zero', typeArguments: [type], arguments: [tx.object(ID(1))] });
+    return tx;
+  };
+  assert.doesNotThrow(() => assertThawOnly(clear(COIN_TYPE)));
+  assert.throws(() => assertThawOnly(clear('0x2::sui::SUI')), /not sponsored/);
+});
+
+test('refuses the first glacier package, which has no version check', () => {
+  const tx = new Transaction();
+  tx.moveCall({ target: `${COIN_PACKAGE_ID}::glacier::strike`, arguments: [] });
+  assert.throws(() => assertThawOnly(tx), /not sponsored/);
 });
 
 test('refuses a coin intent that was never resolved', () => {
@@ -106,7 +129,7 @@ test('refuses withdrawing from the sponsor balance', () => {
 
 test('refuses the same call packed twice into one transaction', () => {
   const tx = new Transaction();
-  for (let i = 0; i < 2; i++) tx.moveCall({ target: `${PACKAGE_ID}::tlofi::claim_to_sender`, arguments: [] });
+  for (let i = 0; i < 2; i++) tx.moveCall({ target: `${COIN_PACKAGE_ID}::tlofi::claim_to_sender`, arguments: [] });
   assert.throws(() => assertThawOnly(tx), /too many/);
 });
 
