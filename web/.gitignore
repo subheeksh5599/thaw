@@ -2,3 +2,5 @@
 .env*
 .old/
 .cap/
+test-results/
+playwright-report/
