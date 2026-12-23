@@ -1,0 +1,21 @@
+name: Live site health
+# Fails, and so emails the repo owner, when the live game is not playable:
+# gas wallet nearly empty, AI miners stopped, too many holes, or Sui unreachable.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for try in 1 2 3; do
+            code=$(curl -sS -m 40 -o body.json -w '%{http_code}' https://thaw-tan.vercel.app/api/health || echo 000)
+            cat body.json; echo " -> $code"
+            [ "$code" = 200 ] && exit 0
+            sleep 45
+          done
+          exit 1
