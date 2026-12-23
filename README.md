@@ -306,7 +306,7 @@ journalctl -u thaw-keeper -f          # watch it play
 | Suite | Runner | Tests |
 |---|---|---|
 | Move: glacier rules, outcomes, blasts, regrowth, real randomness | `sui move test` | 15 |
-| Web: sponsor allowlist, grid neighbours, event and abort parsing, keeper spending rules, rate limits, ranking | `node --test tests/` | 18 |
+| Web: sponsor allowlist, grid neighbours, event and abort parsing, keeper spending rules, rate limits, ranking | `npm test` | 18 |
 | **Total** | | **33** |
 
 `scripts/e2e-strike.ts` and `scripts/mcp-check.ts` run against testnet and are not counted. GitHub Actions runs both suites, the type check and the build on every push.
