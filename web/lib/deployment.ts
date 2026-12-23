@@ -15,8 +15,14 @@ export const GLACIER_ID =
 export const FAUCET_ID =
   env('NEXT_PUBLIC_THAW_FAUCET') ?? '0xbc3054f006ce29941243d8f88682b50cfd95539375e2e6b464c44f51f4d1ced5';
 
+/** Pays players' gas on the website. Kept nearly empty on purpose: the keeper tops it up a little at a time. */
+export const SPONSOR_ADDRESS = env('NEXT_PUBLIC_THAW_SPONSOR') ?? '0xd35efa6ba3ab644db9f3481d8215799e706e5caabf49cd995285caae33aa0282';
+/** The keeper's wallet: AI miners' gas, pot refills and sponsor top-ups. It owns no contract rights. */
+export const BANK_ADDRESS = env('NEXT_PUBLIC_THAW_BANK') ?? '0x572ffde472307ddb82e9babccace33b0b5fd74074192dedfe02688ca6f938ead';
+
 export const COIN_TYPE = `${TYPES_PACKAGE_ID}::tlofi::TLOFI`;
 export const MINER_TYPE = `${TYPES_PACKAGE_ID}::glacier::Miner`;
 export const CHARGE_TYPE = `${TYPES_PACKAGE_ID}::glacier::Charge`;
+export const GRAPHQL_URL = env('NEXT_PUBLIC_SUI_GRAPHQL') ?? 'https://graphql.testnet.sui.io/graphql';
 export const DECIMALS = 9;
 export const EXPLORER = 'https://suiscan.xyz/testnet';

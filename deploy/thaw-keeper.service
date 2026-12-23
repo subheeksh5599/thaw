@@ -1,0 +1,24 @@
+[Unit]
+Description=THAW keeper: AI miners, pot refills and gas top-ups on Sui testnet
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=thaw
+WorkingDirectory=/opt/thaw
+EnvironmentFile=/etc/thaw/keeper.env
+ExecStart=/opt/thaw/node/bin/node /opt/thaw/keeper.mjs
+Restart=always
+RestartSec=20
+MemoryMax=400M
+CPUQuota=80%
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target
