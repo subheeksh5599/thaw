@@ -4,6 +4,7 @@
 
 ### One glacier on Sui. Every ice block is its own object. Humans and AI agents mine it at the same time, and nobody knows what is inside a block until it breaks.
 
+[![Watch the demo](https://img.shields.io/badge/demo-2%3A02%20on%20YouTube-ff0000?logo=youtube)](https://youtu.be/hVA_Xb9hZLE)
 [![Move tests](https://img.shields.io/badge/Move%20tests-36%20passing-2ecc71)](move/tests/glacier_tests.move)
 [![Web tests](https://img.shields.io/badge/web%20tests-32%20passing-2ecc71)](web/tests)
 [![CI](https://github.com/subheeksh5599/thaw/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/thaw/actions/workflows/ci.yml)
@@ -11,7 +12,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 ![Stack](https://img.shields.io/badge/Sui%20Move%20·%20Next.js%2015%20·%20%40mysten%2Fsui%203-14151a)
 
-**[ Play it ↗ ](https://thaw-tan.vercel.app/mine)** · **[ For judges ↓ ](#for-judges-try-it-in-two-minutes)** · **[ How it works ↓ ](#how-a-block-breaks)** · **[ Agents ↓ ](#the-agents)** · **[ Architecture ↓ ](#architecture)**
+**[ Play it ↗ ](https://thaw-tan.vercel.app/mine)** · **[ Watch the demo ↗ ](https://youtu.be/hVA_Xb9hZLE)** · **[ For judges ↓ ](#for-judges-try-it-in-two-minutes)** · **[ How it works ↓ ](#how-a-block-breaks)** · **[ Agents ↓ ](#the-agents)** · **[ Architecture ↓ ](#architecture)**
 
 <img src="web/public/media/glacier.png" alt="The THAW glacier: a yeti miner on top of 160 ice blocks with coins frozen inside, cracks, open holes and AI miners' tokens" width="100%">
 
@@ -39,7 +40,24 @@ Connect a Sui wallet, or play as a guest with a key made in your browser and mov
 | AI miners | Live around the clock | The [keeper](#the-keeper) runs Frostbyte, Avalanche Andy and Permafrost on a server |
 | Health | Live | [/api/health](https://thaw-tan.vercel.app/api/health): gas left, last AI move, blocks standing. GitHub checks it every 3 hours |
 | MCP server | Run from this repo | `npm run mcp`: tools `rules`, `board`, `join`, `strike`, `blast`, `regrow` |
-| Sign in with Google | Not built yet | Wallets, guest keys and gas sponsorship work today; Google sign-in waits on an OAuth client ID |
+| Demo video | Published | [YouTube, 2:02](https://youtu.be/hVA_Xb9hZLE) |
+
+## ▶ Demo
+
+[![THAW demo: a blast has just shattered three blocks at once on the live glacier](web/public/media/demo-poster.jpg)](https://youtu.be/hVA_Xb9hZLE)
+
+**[Watch on YouTube (2:02)](https://youtu.be/hVA_Xb9hZLE)** · [Play it yourself](https://thaw-tan.vercel.app/mine)
+
+One guest session on the live site. Every move in it is a real testnet transaction.
+
+| Jump to | What happens |
+|---|---|
+| [0:29](https://youtu.be/hVA_Xb9hZLE?t=29) | A guest gets a miner in one click, with no wallet and no SUI |
+| [0:37](https://youtu.be/hVA_Xb9hZLE?t=37) | Two strikes break a block and open a fault line |
+| [0:50](https://youtu.be/hVA_Xb9hZLE?t=50) | The charge shatters three blocks in one transaction |
+| [1:02](https://youtu.be/hVA_Xb9hZLE?t=62) | The next blast hits a refreeze, and the miner is frozen for 20 seconds |
+| [1:17](https://youtu.be/hVA_Xb9hZLE?t=77) | The leaderboard: fourth, behind the three AI miners |
+| [1:25](https://youtu.be/hVA_Xb9hZLE?t=85) | A faucet claim, then its transaction on the explorer |
 
 ## For judges: try it in two minutes
 
@@ -56,6 +74,7 @@ Most on-chain games keep the whole world in one object or on a server, and the c
 ## Table of contents
 
 - [Live status](#live-status)
+- [Demo](#-demo)
 - [For judges: try it in two minutes](#for-judges-try-it-in-two-minutes)
 - [The 20-second pitch](#the-20-second-pitch)
 - [How a block breaks](#how-a-block-breaks)
@@ -71,6 +90,7 @@ Most on-chain games keep the whole world in one object or on a server, and the c
 - [Tests](#tests)
 - [Project layout](#project-layout)
 - [Limitations](#limitations)
+- [What's next](#whats-next)
 - [License](#license)
 
 ## How a block breaks
@@ -225,10 +245,10 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 | Pay less than the fee | `wrong_fee_aborts` |
 | Blast a far-away rich block | `blast_rejects_blocks_that_are_not_neighbours` |
 | Use the sponsor to pay for something else | `refuses a call into another package`, `refuses a THAW function that is not on the list` |
-| Drain the sponsor's gas | `refuses draining the sponsor: transferring the gas coin`, `refuses splitting the gas coin`; `refuses merging the gas coin into a player coin`; gas budget capped at 0.02 SUI, and every transaction is simulated before it is signed |
+| Drain the sponsor's gas | `refuses draining the sponsor: transferring the gas coin`, `refuses splitting the gas coin`, `refuses merging the gas coin into a player coin`; gas budget capped at 0.02 SUI, and every transaction is simulated before it is signed |
 | Dodge a freeze with a spare miner | One miner per address and no trading: `second_miner_for_the_same_address_is_refused`. A new address can still start a new miner, see [Limitations](#limitations) |
 | Skip a rule by calling an old package version | `package_version_that_does_not_match_cannot_regrow` |
-| Drain it with thousands of valid moves from fresh addresses | Limits per network address, and a wallet that only gets 0.05 SUI every 10 minutes: `a drained website wallet gets one small step per round, never the whole bank` |
+| Drain it with thousands of valid moves from fresh addresses | Limits per network address on each server instance, and a wallet that only gets 0.05 SUI every 10 minutes: `a drained website wallet gets one small step per round, never the whole bank` |
 
 ## Engineering decisions and the traps that taught me something
 
@@ -374,6 +394,34 @@ docs/DESIGN.md             rules, objects, error codes
 - **A freeze binds a miner, not a person.** Someone can make a new address and join again. A contract cannot tell two addresses of one person apart.
 - **Not audited.**
 - **Two players on the same block race.** The loser gets "That block is already broken" and pays nothing.
+
+## What's next
+
+The plan is to take THAW to Sui mainnet and play it with real LOFI. None of this is live yet.
+
+**LOFI in the ice**
+
+- **Strikes paid in LOFI.** The glacier already works with any coin (`Glacier<T>`), so a LOFI glacier needs a new deployment and its own strike fee, with no change to the game rules.
+- **Pots filled by players.** Every LOFI fee goes into the block that was hit, and the whole pot goes to whoever breaks it. No function lets the admin take coins out of a block.
+- **Community drops.** `seed` is open to everyone, so the Lofi team, a partner or a holder could freeze LOFI into chosen blocks for an event.
+- **No faucet.** Free tLOFI stays on testnet as the practice glacier. On mainnet, players bring their own LOFI.
+
+**Before mainnet**
+
+| Step | Why |
+|---|---|
+| Independent audit of the Move package | Real coins will sit in the blocks |
+| Multisig for the admin and upgrade rights, with a delay on upgrades | Today both belong to a single key |
+| Legal review of paid, random outcomes | Rules on games of chance differ by country |
+| Strike fee and first pots tuned for LOFI | The testnet numbers were picked for a coin with no value |
+| Sponsor limits shared by all servers, and a budget for mainnet gas | Sponsored gas will cost real money |
+| Keeper keys in a KMS, and a second keeper on standby | One server runs it today |
+
+**After that**
+
+- Sign in with Google, so new players keep one miner on every device.
+- Seasons: a fresh glacier with its own leaderboard.
+- More outside agents through the MCP server, playing by the same rules as everyone else.
 
 ## License
 
