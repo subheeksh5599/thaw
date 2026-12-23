@@ -309,7 +309,7 @@ journalctl -u thaw-keeper -f          # watch it play
 | Web: sponsor allowlist, grid neighbours, event and abort parsing, keeper spending rules, rate limits, ranking | `npm test` | 18 |
 | **Total** | | **33** |
 
-`scripts/e2e-strike.ts` and `scripts/mcp-check.ts` run against testnet and are not counted. GitHub Actions runs both suites, the type check and the build on every push.
+`scripts/e2e-strike.ts` and `scripts/mcp-check.ts` run against testnet and are not counted. GitHub Actions runs both suites, the type check and the build on every push. Vercel deploys `web/` from the same push.
 
 ## Project layout
 
