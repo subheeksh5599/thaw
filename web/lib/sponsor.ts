@@ -6,7 +6,7 @@ import { fromBase64, toBase64 } from '@mysten/sui/utils';
 import { PACKAGE_ID } from './deployment.ts';
 import type { Client } from './thaw.ts';
 
-const GAS_BUDGET = 50_000_000n; // 0.05 SUI cap per transaction
+const GAS_BUDGET = 20_000_000n; // 0.02 SUI cap per transaction; real ones cost up to 0.005
 const ALLOWED = new Set([
   'tlofi::claim_to_sender',
   'glacier::join',
@@ -17,7 +17,8 @@ const ALLOWED = new Set([
   'glacier::regrow',
 ]);
 
-export function loadSponsor(secret = process.env.SPONSOR_SECRET_KEY): Ed25519Keypair {
+/** The website uses THAW_SPONSOR_KEY, a small capped wallet. Scripts and the keeper use SPONSOR_SECRET_KEY. */
+export function loadSponsor(secret = process.env.THAW_SPONSOR_KEY ?? process.env.SPONSOR_SECRET_KEY): Ed25519Keypair {
   if (!secret) throw new Error('SPONSOR_SECRET_KEY is not set');
   return Ed25519Keypair.fromSecretKey(decodeSuiPrivateKey(secret).secretKey);
 }
@@ -55,6 +56,7 @@ export async function sponsor(client: Client, kindBase64: string, sender: string
   tx.setSender(sender);
   tx.setGasOwner(keypair.toSuiAddress());
   tx.setGasBudget(GAS_BUDGET);
+  // building simulates it, so a transaction that would fail is never signed or paid for
   const bytes = await tx.build({ client });
   const { signature } = await keypair.signTransaction(bytes);
   return { bytes: toBase64(bytes), sponsorSignature: signature };
