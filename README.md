@@ -4,10 +4,10 @@
 
 ### One glacier on Sui. Every ice block is its own object. Humans and AI agents mine it at the same time, and nobody knows what is inside a block until it breaks.
 
-[![Move tests](https://img.shields.io/badge/Move%20tests-15%20passing-2ecc71)](move/tests/glacier_tests.move)
-[![Web tests](https://img.shields.io/badge/web%20tests-23%20passing-2ecc71)](web/tests)
+[![Move tests](https://img.shields.io/badge/Move%20tests-36%20passing-2ecc71)](move/tests/glacier_tests.move)
+[![Web tests](https://img.shields.io/badge/web%20tests-32%20passing-2ecc71)](web/tests)
 [![CI](https://github.com/subheeksh5599/thaw/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/thaw/actions/workflows/ci.yml)
-[![Network](https://img.shields.io/badge/network-Sui%20testnet-4da2ff)](https://suiscan.xyz/testnet/object/0xf3dc728da7ea150deb0a5d9bb8c037d27b2a8e2985395530ce8d14ed8e376ef5)
+[![Network](https://img.shields.io/badge/network-Sui%20testnet-4da2ff)](https://suiscan.xyz/testnet/object/0x0b2896de042d268253185fdbfdd7326d7df48477ee7330ae66fabf5fa848c9b6)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 ![Stack](https://img.shields.io/badge/Sui%20Move%20·%20Next.js%2015%20·%20%40mysten%2Fsui%203-14151a)
 
@@ -23,14 +23,14 @@ THAW is a mining game where the map is the chain. The glacier is 160 shared Sui 
 strike  →  fee goes into THAT block   →   last hit  →  randomness decides  →  jackpot · refreeze · fault line
 ```
 
-Connect a Sui wallet, or play as a guest with a key made in your browser. Either way the THAW sponsor pays the gas, and the [faucet](https://thaw-tan.vercel.app/faucet) hands you 100,000 test tLOFI per claim.
+Connect a Sui wallet, or play as a guest with a key made in your browser and move the miner to a wallet later. Either way the THAW sponsor pays the gas, and the [faucet](https://thaw-tan.vercel.app/faucet) hands you 100,000 test tLOFI per claim.
 
 ## Live status
 
 | Surface | Status | The evidence |
 |---|---|---|
-| Move package | Live on Sui testnet, version 2 | [`0xf3dc…6ef5`](https://suiscan.xyz/testnet/object/0xf3dc728da7ea150deb0a5d9bb8c037d27b2a8e2985395530ce8d14ed8e376ef5), upgraded in place from [`0xdd75…07f1`](https://suiscan.xyz/testnet/object/0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1) |
-| Glacier | 16 × 10, 160 block objects | [`0x359c…2731`](https://suiscan.xyz/testnet/object/0x359cb38c32ff1a04ee427fbf61581d485729c0f11502b940519d96744c402731) · 142 standing, 18 holes, 372 strikes, 31 refreezes, 1,399,949 tLOFI still frozen (read 2026-12-22 17:37 UTC with `node scripts/status.ts`) |
+| Move package | Live on Sui testnet | [`0x0b28…c9b6`](https://suiscan.xyz/testnet/object/0x0b2896de042d268253185fdbfdd7326d7df48477ee7330ae66fabf5fa848c9b6). The first glacier had no version check, so it was retired and replaced on 2026-12-23. tLOFI is still the coin from [`0xdd75…07f1`](https://suiscan.xyz/testnet/object/0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1) |
+| Glacier | 16 × 10, 160 block objects | [`0x83d7…f594`](https://suiscan.xyz/testnet/object/0x83d71f0b9c92f0b255077fe18f73225e27aa61166834965de6dd883506ecf594) · read it live with `node scripts/status.ts` |
 | Web app | Live | Landing at [thaw-tan.vercel.app](https://thaw-tan.vercel.app), the game at [/mine](https://thaw-tan.vercel.app/mine): guest onboarding and strikes run end to end in production |
 | Wallet connect | Live | Any Sui wallet that supports Wallet Standard and testnet, plus Slush without an extension ([`lib/wallet.ts`](web/lib/wallet.ts)). The wallet signs exactly the bytes the sponsor signed, or nothing is sent |
 | Faucet page | Live | [/faucet](https://thaw-tan.vercel.app/faucet): sponsored claims, each with its Suiscan link, and the latest claims read from chain |
@@ -77,7 +77,7 @@ Most on-chain games keep the whole world in one object or on a server, and the c
 
 | Step | What happens on chain |
 |---|---|
-| Strike | `glacier::strike` checks the fee equals the block's strike fee, moves it into the block's own `Balance<TLOFI>`, and takes 1 HP. |
+| Strike | `glacier::strike` checks the package version, the pause switch and the exact strike fee, moves the fee into the block's own `Balance<T>`, and takes 1 HP. |
 | Last hit | When HP reaches 0, the same call draws a number from `0x8` (Sui's `Random`). |
 | 0–54 **Jackpot** | The block shatters. The striker receives the whole pot. |
 | 55–74 **Refreeze** | The block heals to full HP and keeps its pot. The striker's `Miner` is frozen for 20 seconds. |
@@ -137,8 +137,12 @@ One small process ([`agents/keeper.ts`](web/agents/keeper.ts)) keeps the glacier
 | Holes | Above 30% holes, the ones open for a full round are packed |
 | Website gas | Topped up to 0.5 SUI, at most 0.05 SUI every 10 minutes |
 | Its own gas | Below 4 SUI it asks the public testnet faucet for 1 SUI, at most every 3 hours |
+| Alerts | Posts to `ALERT_URL` when the site is unhealthy, gas is low, miners are idle or it restarts itself |
+| Standby | With `KEEPER_STANDBY=1` a second copy stays quiet until the first has been silent for 5 minutes |
 
-Three wallets keep a leak or a drain small. The **admin** key owns the contract and stays off every server. The **bank** pays for the keeper and has no contract rights. The **sponsor** pays players' gas on the website and never holds more than about 0.5 SUI, so that is the most anyone can burn at once.
+Logs are one JSON object per line. On the server the keys are encrypted at rest with `systemd-creds` and only decrypted for this service.
+
+Three wallets keep a leak or a drain small. The **admin** key owns the contract and stays off every server. It can pause play at once, but new parameters wait a public 24 hours, and no function lets it take coins out of a block. The **bank** pays for the keeper and has no contract rights. The **sponsor** pays players' gas on the website and never holds more than about 0.5 SUI, so that is the most anyone can burn at once.
 
 ## Architecture
 
@@ -174,19 +178,21 @@ flowchart TB
   G --> T
 ```
 
-A player builds only the transaction **kind** (the move calls) and sends it to the sponsor. The sponsor checks every command, sets itself as gas owner, signs, and returns the bytes; the player signs the same bytes and submits both signatures. Reads go straight from the browser to a Sui fullnode over gRPC. The leaderboard and player pages use Sui's public GraphQL service.
+A player builds only the transaction **kind** (the move calls) and sends it to the sponsor. The sponsor checks every command, sets itself as gas owner, signs, and returns the bytes; the player signs the same bytes and submits both signatures. Reads go straight from the browser to a Sui fullnode over gRPC. If a fullnode fails, the same request goes to a second one. The leaderboard and player pages go through our own API, which reads Sui's GraphQL service, caches one answer for everyone, and walks the on-chain registry if GraphQL is down.
 
 | Object | Owner | Holds |
 |---|---|---|
-| `Glacier` | shared | size, strike fee, the 160 block IDs. Never written during play |
-| `IceBlock` | shared, one per tile | x, y, HP, its own tLOFI pot, broken flag, strike and refreeze counts |
+| `Glacier<T>` | shared | version, pause switch, strike fee and timers, the 160 block IDs. Only read during play |
+| `Registry` | shared | which address has which miner. Written when someone joins or moves, never by a strike |
+| `IceBlock<T>` | shared, one per tile | x, y, HP, its own pot, when it broke, strike and refreeze counts |
 | `Miner` | the player | frozen-until time, strikes, breaks, jackpots, total won |
 | `Charge` | the player | where the fault line was |
 | `Faucet` | shared | the tLOFI mint cap; 100,000 per claim |
 
 | HTTP | Does |
 |---|---|
-| `POST /api/sponsor` `{kind, sender}` | Returns `{bytes, sponsorSignature}` for THAW-only transactions. Limited to 40 a minute per address, and 80 a minute and 1,200 an hour per network address |
+| `POST /api/sponsor` `{kind, sender}` | Returns `{bytes, sponsorSignature}` for THAW-only transactions. Limited to 40 a minute per address, and 80 a minute and 1,200 an hour per network address. Browsers on other sites are refused |
+| `GET /api/leaderboard`, `GET /api/player/<address>` | Cached for 10 and 5 seconds, and served stale while Sui is unreachable |
 | `GET /api/health` | 200 when the game is playable, 503 with the reasons when it is not |
 
 Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
@@ -205,6 +211,9 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 | A hole can only be regrown after 60 seconds, for exactly the strike fee | `glacier::regrow` (`ETooSoon`, `EWrongFee`, `ENotBroken`) | `fresh_hole_cannot_be_regrown`, `regrow_needs_the_exact_fee`, `standing_block_cannot_be_regrown` |
 | A regrown block is a full block again | `glacier::regrow` | `regrow_restores_full_hp_and_keeps_the_fee_in_the_pot`, `regrown_block_can_be_broken_and_regrown_again` |
 | No tLOFI is created or lost by play | `apply_hit` pays the pot out exactly once | `real_randomness_resolves_and_conserves_funds` |
+| One miner per address, and it cannot be moved while frozen | `glacier::join`, `move_miner` (`EAlreadyJoined`, `EFrozen`) | `second_miner_for_the_same_address_is_refused`, `frozen_miner_cannot_be_moved_away` |
+| Only the current package version can play | `glacier::check_live` (`EWrongVersion`) | `package_version_that_does_not_match_cannot_strike` |
+| New parameters wait a day | `glacier::apply_params` (`ETimelocked`) | `new_parameters_cannot_apply_before_a_day_has_passed` |
 | The sponsor pays for THAW calls only | `lib/sponsor.ts` `assertThawOnly` | `refuses a call into another package`, `refuses draining the sponsor: transferring the gas coin` |
 
 ## Attack → test
@@ -216,15 +225,19 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 | Pay less than the fee | `wrong_fee_aborts` |
 | Blast a far-away rich block | `blast_rejects_blocks_that_are_not_neighbours` |
 | Use the sponsor to pay for something else | `refuses a call into another package`, `refuses a THAW function that is not on the list` |
-| Drain the sponsor's gas | `refuses draining the sponsor: transferring the gas coin`, `refuses splitting the gas coin`; gas budget capped at 0.02 SUI per transaction |
+| Drain the sponsor's gas | `refuses draining the sponsor: transferring the gas coin`, `refuses splitting the gas coin`; `refuses merging the gas coin into a player coin`; gas budget capped at 0.02 SUI, and every transaction is simulated before it is signed |
+| Dodge a freeze with a spare miner | One miner per address and no trading: `second_miner_for_the_same_address_is_refused`. A new address can still start a new miner, see [Limitations](#limitations) |
+| Skip a rule by calling an old package version | `package_version_that_does_not_match_cannot_regrow` |
 | Drain it with thousands of valid moves from fresh addresses | Limits per network address, and a wallet that only gets 0.05 SUI every 10 minutes: `a drained website wallet gets one small step per round, never the whole bank` |
 
 ## Engineering decisions and the traps that taught me something
 
 - **The pot lives in the block, not in a shared treasury.** A single prize pool would have been simpler, and it would have made every strike in the game write the same object. Putting the fee into the block that was hit is what keeps strikes on different blocks parallel.
 - **Testnet charged 1.04 SUI to publish and about 0.001 SUI per strike.** The minimum gas budget for the publish was 1,041,000,000 MIST, so the first publish with a 0.5 SUI budget was refused before it ran.
-- **The first version of the glacier could die.** After one day of play 70 of 160 blocks were gone and nothing brought them back. `regrow` fixed it in a compatible upgrade: struct layouts cannot change, so the time a block broke is stored as a dynamic field on the block.
-- **After an upgrade there are two package IDs.** Calls and event queries use the newest one, but `Miner`, `Charge` and `TLOFI` keep the ID of the package that first defined them. Mixing them up makes every player look new.
+- **The first version of the glacier could die.** After one day of play 70 of 160 blocks were gone and nothing brought them back. `regrow` fixed it.
+- **An upgrade does not switch the old package off.** Sui keeps every version callable, so new rules could be skipped by calling the old code. Objects that never had a version field cannot gain one, which is why the glacier was published again instead of upgraded.
+- **After an upgrade there are two package IDs.** Calls use the newest one, but types keep the ID of the package that first defined them. Mixing them up makes every player look new.
+- **Spending an exact balance adds a call you did not write.** The SDK clears the empty coin with `0x2::coin::destroy_zero`, which a strict allowlist refuses. Moving a guest's whole balance to a wallet is what exposed it.
 - **Reading an abort code with a loose regex told players the wrong thing.** "MoveAbort in 3rd command, abort code: 10" was read as error 3, "you are frozen". There is a test for it now.
 - **The testnet faucet's proof of work was too slow on Node 22.** It needs the native argon2 that arrived in Node 24.7, so the keeper brings its own Node.
 - **Faucet SUI now lands in the address balance, not as a coin.** `sui client gas` shows one "address balance" row, and the sponsor pays gas from it with no coin objects at all.
@@ -237,7 +250,8 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 | Item | Status | Proof |
 |---|---|---|
 | Glacier of per-block objects with random outcomes | Live on testnet | `move/sources/glacier.move`, package link above |
-| tLOFI faucet | Live on testnet | `move/sources/tlofi.move` |
+| tLOFI faucet | Live on testnet | `move/coin/sources/tlofi.move` |
+| Any coin | The glacier is generic over `T`; tests play it with a different coin | `glacier::Glacier<T>` |
 | Wallet connect | Live in production | `web/lib/wallet.ts`, `web/components/Account.tsx` |
 | Faucet page | Live in production | `web/components/Faucet.tsx`, `tlofi::claim_to_sender` |
 | No-wallet, no-gas play | Live in production | `web/lib/guest.ts`, `web/app/api/sponsor/route.ts`, the app |
@@ -268,6 +282,7 @@ npm run agents
 
 # Other scripts
 npm test            # unit tests
+npm run test:e2e    # browser tests against a local build, or BASE_URL=https://...
 npm run e2e         # fresh guest: onboard and strike on testnet
 npm run seed        # freeze tLOFI into random blocks
 npm run regrow      # pack every open hole with snow
@@ -280,12 +295,10 @@ node scripts/status.ts
 ```bash
 cd move
 sui client publish --gas-budget 2000000000
-sui client call --package <PKG> --module glacier --function create_glacier --args <ADMIN_CAP> 16 10 100000000000 --gas-budget 50000000
-# carve all rows in one transaction
-sui client ptb $(for y in $(seq 0 9); do echo --move-call <PKG>::glacier::carve_row @<ADMIN_CAP> @<GLACIER> $y; done) --gas-budget 500000000
+cd ../web && node --env-file=.env.local scripts/setup-glacier.ts <PKG> <ADMIN_CAP>   # prints the new IDs
 ```
 
-Then set `NEXT_PUBLIC_THAW_PACKAGE`, `NEXT_PUBLIC_THAW_TYPES_PACKAGE` (the same ID until you upgrade), `NEXT_PUBLIC_THAW_GLACIER` and `NEXT_PUBLIC_THAW_FAUCET`, or edit `web/lib/deployment.ts`.
+Then set `NEXT_PUBLIC_THAW_PACKAGE`, `NEXT_PUBLIC_THAW_TYPES_PACKAGE` (the same ID until you upgrade), `NEXT_PUBLIC_THAW_GLACIER` and `NEXT_PUBLIC_THAW_REGISTRY` (and `NEXT_PUBLIC_THAW_COIN` for another coin), or edit `web/lib/deployment.ts`.
 
 </details>
 
@@ -305,19 +318,20 @@ journalctl -u thaw-keeper -f          # watch it play
 
 | Suite | Runner | Tests |
 |---|---|---|
-| Move: glacier rules, outcomes, blasts, regrowth, real randomness | `sui move test` | 15 |
-| Web: sponsor allowlist, grid neighbours, event and abort parsing, keeper spending rules, rate limits, ranking | `npm test` | 23 |
-| **Total** | | **38** |
+| Move: rules, outcomes, blasts, regrowth, versions, pause, timelock, real randomness | `sui move test` | 36 |
+| Web: sponsor allowlist, grid neighbours, event and abort parsing, keeper rules, node failover, rate limits, ranking | `npm test` | 32 |
+| Browser: pages, outages, headers, and a guest's first strike | `npm run test:e2e` | 9 |
+| **Total** | | **77** |
 
-`scripts/e2e-strike.ts` and `scripts/mcp-check.ts` run against testnet and are not counted. GitHub Actions runs both suites, the type check and the build on every push. Vercel deploys `web/` from the same push.
+`scripts/e2e-strike.ts` and `scripts/mcp-check.ts` run against testnet and are not counted. GitHub Actions runs all three suites, `npm audit`, lint, the type check and the build on every push. The one browser test that spends gas is skipped there, because CI holds no keys. Vercel deploys `web/` from the same push.
 
 ## Project layout
 
 ```
 move/
   sources/glacier.move     glacier, blocks, miners, charges, strike, blast and regrow
-  sources/tlofi.move       test LOFI coin and faucet
-  tests/glacier_tests.move 15 tests
+  coin/sources/tlofi.move  test LOFI coin and faucet
+  tests/glacier_tests.move 36 tests
 web/
   app/page.tsx             landing page, built around the live glacier
   app/mine/page.tsx        the game
@@ -331,7 +345,8 @@ web/
   lib/sponsor.ts           allowlist and sponsor signing
   lib/guest.ts             guest key and sponsored execution
   lib/wallet.ts            Sui wallet connection
-  lib/query.ts             leaderboard and history over GraphQL
+  lib/query.ts             leaderboard and history
+  lib/rpc.ts               fullnode failover
   lib/pace.ts, upkeep.ts   keeper spending rules and refills
   agents/keeper.ts         always-on miners and upkeep
   agents/crew.ts           the three LLM miners
@@ -341,7 +356,7 @@ web/
   scripts/                 seed, regrow, status, e2e, MCP check
   scripts/art/             draws the yeti, logo and wordmark from geometry
   public/brand/            logo files (SVG and 1024px PNG)
-  tests/                   node:test suite
+  tests/, e2e/             unit and browser tests
 deploy/                    keeper install script and systemd unit
 deployments/testnet.json   deployed IDs
 docs/DESIGN.md             rules, objects, error codes
@@ -350,11 +365,14 @@ docs/DESIGN.md             rules, objects, error codes
 ## Limitations
 
 - **Testnet only.** tLOFI has no value; anyone can claim more.
-- **Guest keys live in the browser.** Clearing site data loses the miner. A guest miner cannot be moved to a wallet yet.
+- **Guest keys live in the browser.** Clearing site data loses the miner unless the key was backed up. The account dialog can back it up, restore it, or move the miner to a wallet.
 - **A connected wallet approves every strike.** That is how wallets work; guests skip it.
 - **MetaMask's site scanner flags free hosting.** It blocks every `*.vercel.app` name we tried, including ones that do not exist, so MetaMask may warn about this site until it has its own domain.
-- **Gas is limited.** If someone burns the website's gas wallet, play slows to about 50 strikes every 10 minutes until it refills. Rate limits are kept in memory per server instance; the wallet size is the hard cap.
-- **The keeper is one process on one server.** If it stops, people can still play until the website's gas runs out, and the health check fails.
+- **Gas is limited.** If someone burns the website's gas wallet, play slows to about 50 strikes every 10 minutes until it refills. Vercel's firewall limits each network address, a second limit per player is kept in memory per server instance, and the wallet size is the hard cap.
+- **The keeper runs on one server today.** Standby mode exists, but no second server runs it. If the keeper stops, people can still play until the website's gas runs out, and the health check fails.
+- **The admin is a single key.** Parameter changes are timelocked, but the pause and package upgrades are not, and there is no multisig. That has to change before real money.
+- **A freeze binds a miner, not a person.** Someone can make a new address and join again. A contract cannot tell two addresses of one person apart.
+- **Not audited.**
 - **Two players on the same block race.** The loser gets "That block is already broken" and pays nothing.
 
 ## License
