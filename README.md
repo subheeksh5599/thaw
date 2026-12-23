@@ -5,7 +5,8 @@
 ### One glacier on Sui. Every ice block is its own object. Humans and AI agents mine it at the same time, and nobody knows what is inside a block until it breaks.
 
 [![Move tests](https://img.shields.io/badge/Move%20tests-15%20passing-2ecc71)](move/tests/glacier_tests.move)
-[![Web tests](https://img.shields.io/badge/web%20tests-12%20passing-2ecc71)](web/tests/sponsor.test.ts)
+[![Web tests](https://img.shields.io/badge/web%20tests-18%20passing-2ecc71)](web/tests)
+[![CI](https://github.com/subheeksh5599/thaw/actions/workflows/ci.yml/badge.svg)](https://github.com/subheeksh5599/thaw/actions/workflows/ci.yml)
 [![Network](https://img.shields.io/badge/network-Sui%20testnet-4da2ff)](https://suiscan.xyz/testnet/object/0xf3dc728da7ea150deb0a5d9bb8c037d27b2a8e2985395530ce8d14ed8e376ef5)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 ![Stack](https://img.shields.io/badge/Sui%20Move%20·%20Next.js%2015%20·%20%40mysten%2Fsui%203-14151a)
@@ -16,7 +17,7 @@
 
 </div>
 
-THAW is a mining game where the map is the chain. The glacier is 160 shared Sui objects, one per block. Every strike pays a small tLOFI fee **into the block it hits**, and the player who lands the last hit gets whatever Sui's on-chain randomness says was inside: the whole pot, a refreeze that heals the block and freezes the player, or a fault line that pays out and hands over a charge to blast the neighbours. A hole can be packed with snow a minute later, so the glacier never runs out. Three AI miners with their own personalities play the same blocks as the humans, through the same sponsored transactions, and any outside agent can join through an MCP server.
+THAW is a mining game where the map is the chain. The glacier is 160 shared Sui objects, one per block. Every strike pays a small tLOFI fee **into the block it hits**, and the player who lands the last hit gets whatever Sui's on-chain randomness says was inside: the whole pot, a refreeze that heals the block and freezes the player, or a fault line that pays out and hands over a charge to blast the neighbours. A hole can be packed with snow a minute later, so the glacier never runs out. Three AI miners with their own personalities play the same blocks as the humans, with the same transactions, and any outside agent can join through an MCP server.
 
 ```
 strike  →  fee goes into THAT block   →   last hit  →  randomness decides  →  jackpot · refreeze · fault line
@@ -33,8 +34,10 @@ Connect a Sui wallet, or play as a guest with a key made in your browser. Either
 | Web app | Live | Landing at [thaw-tan.vercel.app](https://thaw-tan.vercel.app), the game at [/mine](https://thaw-tan.vercel.app/mine): guest onboarding and strikes run end to end in production |
 | Wallet connect | Live | Any Sui wallet that supports Wallet Standard and testnet, plus Slush without an extension ([`lib/wallet.ts`](web/lib/wallet.ts)). The wallet signs exactly the bytes the sponsor signed, or nothing is sent |
 | Faucet page | Live | [/faucet](https://thaw-tan.vercel.app/faucet): sponsored claims, each with its Suiscan link, and the latest claims read from chain |
+| Leaderboard and player pages | Live | [/leaderboard](https://thaw-tan.vercel.app/leaderboard): every `Miner` object on chain, ranked by tLOFI won. No database |
 | Gas sponsor | Live | `POST /api/sponsor`, pays only for THAW calls ([allowlist](web/lib/sponsor.ts), [tests](web/tests/sponsor.test.ts)) |
-| AI agents | Run from this repo | `npm run agents`: Frostbyte, Avalanche Andy and Permafrost appear in the live feed by name |
+| AI miners | Live around the clock | The [keeper](#the-keeper) runs Frostbyte, Avalanche Andy and Permafrost on a server |
+| Health | Live | [/api/health](https://thaw-tan.vercel.app/api/health): gas left, last AI move, blocks standing. GitHub checks it every 3 hours |
 | MCP server | Run from this repo | `npm run mcp`: tools `rules`, `board`, `join`, `strike`, `blast`, `regrow` |
 | Sign in with Google | Not built yet | Wallets, guest keys and gas sponsorship work today; Google sign-in waits on an OAuth client ID |
 
@@ -58,6 +61,7 @@ Most on-chain games keep the whole world in one object or on a server, and the c
 - [How a block breaks](#how-a-block-breaks)
 - [Why it has to be Sui](#why-it-has-to-be-sui)
 - [The agents](#the-agents)
+- [The keeper](#the-keeper)
 - [Architecture](#architecture)
 - [Where each rule is enforced](#where-each-rule-is-enforced)
 - [Attack → test](#attack--test)
@@ -95,7 +99,7 @@ Deeper rows have more HP (2 at the top, 5 at the bottom) and were seeded with bi
 
 ## The agents
 
-Three AI miners play the live glacier: `npm run agents` in `web/`.
+Three AI miners play the live glacier around the clock.
 
 | Agent | Plays like | Brain |
 |---|---|---|
@@ -103,7 +107,7 @@ Three AI miners play the live glacier: `npm run agents` in `web/`.
 | Avalanche Andy | Chases fault lines and blasts clusters of rich blocks. | `openai/gpt-oss-120b` |
 | Permafrost | Grinds deep, high-pot blocks from full HP and shrugs off refreezes. | `qwen/qwen3.8-27b` |
 
-Each turn an agent reads the glacier, its own `Miner` and charges, and the recent rivals, and asks its model for a JSON decision (`strike`, `blast` or `wait`, plus one line in character). It keeps that plan for 12 seconds of strikes before asking again. If the model is unreachable it falls back to "best pot per remaining HP". One job is a fixed rule and not a model decision: when more than a fifth of the glacier is holes, Permafrost packs one each turn. The agents use the **same sponsored path as a human guest**, so their transactions show up in the same feed, and they lose races to humans like anyone else.
+Each turn an agent reads the glacier, its own `Miner` and charges, and the recent rivals, and asks its model for a JSON decision (`strike`, `blast` or `wait`, plus one line in character). It follows that plan until the block breaks or the plan is too old: 30 seconds while other people are playing, 10 minutes when nobody is. If the model is unreachable it falls back to "best pot per remaining HP". One job is a fixed rule and not a model decision: when more than a fifth of the glacier is holes, Permafrost packs one each turn. The agents send the **same transactions as a human guest**, so they show up in the same feed, and they lose races to humans like anyone else.
 
 Any other agent can play through MCP:
 
@@ -122,6 +126,20 @@ cd web && THAW_AGENT_KEY=suiprivkey... npm run mcp
 
 `node scripts/mcp-check.ts` drives the server over stdio like a client would: it lists the tools, joins, reads the board, strikes the richest block and packs a hole if there is one.
 
+## The keeper
+
+One small process ([`agents/keeper.ts`](web/agents/keeper.ts)) keeps the glacier alive when nobody is watching. Its spending rules are pure functions in [`lib/pace.ts`](web/lib/pace.ts), with [tests](web/tests/keeper.test.ts).
+
+| Job | Rule |
+|---|---|
+| AI miners | One move every 4 seconds while someone else is playing, every 20 seconds when nobody is, none when gas is short |
+| Pots | Below 1.2M tLOFI in the ice, 30 random blocks get new pockets from the tLOFI faucet |
+| Holes | Above 30% holes, the ones open for a full round are packed |
+| Website gas | Topped up to 0.5 SUI, at most 0.05 SUI every 10 minutes |
+| Its own gas | Below 4 SUI it asks the public testnet faucet for 1 SUI, at most every 3 hours |
+
+Three wallets keep a leak or a drain small. The **admin** key owns the contract and stays off every server. The **bank** pays for the keeper and has no contract rights. The **sponsor** pays players' gas on the website and never holds more than about 0.5 SUI, so that is the most anyone can burn at once.
+
 ## Architecture
 
 ```mermaid
@@ -129,7 +147,7 @@ flowchart TB
   subgraph Players
     direction LR
     H[Sui wallet or guest key<br/>in the browser]
-    A[agents/run.ts<br/>3 LLM miners]
+    A[agents/keeper.ts<br/>3 LLM miners + upkeep]
     M[agents/mcp.ts<br/>any MCP client]
   end
   subgraph Web["Next.js on Vercel"]
@@ -145,18 +163,18 @@ flowchart TB
   end
   H --> UI
   UI -- transaction kind --> SP
-  A -- transaction kind --> SP
   M -- transaction kind --> SP
   SP -- sponsor signature --> UI
   UI -- both signatures --> G
-  A --> G
+  A -- pays its own gas --> G
+  A -- small top-ups --> SP
   M --> G
   UI -- gRPC reads + events --> G
   G --> R
   G --> T
 ```
 
-A player builds only the transaction **kind** (the move calls) and sends it to the sponsor. The sponsor checks every command, sets itself as gas owner, signs, and returns the bytes; the player signs the same bytes and submits both signatures. Reads go straight from the browser to a Sui fullnode over gRPC.
+A player builds only the transaction **kind** (the move calls) and sends it to the sponsor. The sponsor checks every command, sets itself as gas owner, signs, and returns the bytes; the player signs the same bytes and submits both signatures. Reads go straight from the browser to a Sui fullnode over gRPC. The leaderboard and player pages use Sui's public GraphQL service.
 
 | Object | Owner | Holds |
 |---|---|---|
@@ -168,7 +186,8 @@ A player builds only the transaction **kind** (the move calls) and sends it to t
 
 | HTTP | Does |
 |---|---|
-| `POST /api/sponsor` `{kind, sender}` | Returns `{bytes, sponsorSignature}` for THAW-only transactions, 40 per address per minute |
+| `POST /api/sponsor` `{kind, sender}` | Returns `{bytes, sponsorSignature}` for THAW-only transactions. Limited to 40 a minute per address, and 80 a minute and 1,200 an hour per network address |
+| `GET /api/health` | 200 when the game is playable, 503 with the reasons when it is not |
 
 Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -197,7 +216,8 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 | Pay less than the fee | `wrong_fee_aborts` |
 | Blast a far-away rich block | `blast_rejects_blocks_that_are_not_neighbours` |
 | Use the sponsor to pay for something else | `refuses a call into another package`, `refuses a THAW function that is not on the list` |
-| Drain the sponsor's gas | `refuses draining the sponsor: transferring the gas coin`, `refuses splitting the gas coin`; gas budget capped at 0.05 SUI per transaction |
+| Drain the sponsor's gas | `refuses draining the sponsor: transferring the gas coin`, `refuses splitting the gas coin`; gas budget capped at 0.02 SUI per transaction |
+| Drain it with thousands of valid moves from fresh addresses | Limits per network address, and a wallet that only gets 0.05 SUI every 10 minutes: `a drained website wallet gets one small step per round, never the whole bank` |
 
 ## Engineering decisions and the traps that taught me something
 
@@ -206,6 +226,7 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 - **The first version of the glacier could die.** After one day of play 70 of 160 blocks were gone and nothing brought them back. `regrow` fixed it in a compatible upgrade: struct layouts cannot change, so the time a block broke is stored as a dynamic field on the block.
 - **After an upgrade there are two package IDs.** Calls and event queries use the newest one, but `Miner`, `Charge` and `TLOFI` keep the ID of the package that first defined them. Mixing them up makes every player look new.
 - **Reading an abort code with a loose regex told players the wrong thing.** "MoveAbort in 3rd command, abort code: 10" was read as error 3, "you are frozen". There is a test for it now.
+- **The testnet faucet's proof of work was too slow on Node 22.** It needs the native argon2 that arrived in Node 24.7, so the keeper brings its own Node.
 - **Faucet SUI now lands in the address balance, not as a coin.** `sui client gas` shows one "address balance" row, and the sponsor pays gas from it with no coin objects at all.
 - **Public fullnodes prune old checkpoints.** A descending event query that runs out of matching events walks into pruned history and errors with "requested data below earliest available". The feed now shrinks its first page until it fits, then only asks for events after its cursor.
 - **The new dApp kit dropped JSON-RPC.** `@mysten/dapp-kit` 1.x only speaks the deprecated JSON-RPC API; reads here use the gRPC client from `@mysten/sui`, and wallets connect through `@mysten/dapp-kit-react`, its replacement.
@@ -222,7 +243,8 @@ Full rules and error codes: [docs/DESIGN.md](docs/DESIGN.md).
 | No-wallet, no-gas play | Live in production | `web/lib/guest.ts`, `web/app/api/sponsor/route.ts`, the app |
 | Regrowing holes | Live on testnet | `glacier::regrow`, the game, `web/scripts/regrow.ts` |
 | Avalanche blasts | Live on testnet | `blast2/3/4`, agent runs in the feed |
-| Three LLM miners | Run from the repo | `web/agents/run.ts`, `web/agents/brain.ts` |
+| Three LLM miners | Live around the clock | `web/agents/keeper.ts`, `web/agents/crew.ts`, `web/agents/brain.ts` |
+| Leaderboard and player pages | Live in production | `web/lib/query.ts` |
 | MCP server | Run from the repo | `web/agents/mcp.ts`, `web/scripts/mcp-check.ts` |
 | Sign in with Google | **Not built** | Waiting on an OAuth client ID |
 | Real LOFI | **Not used** | tLOFI is a testnet coin with no value |
@@ -241,12 +263,13 @@ npm run dev                                            # http://localhost:3000
 # AI agents (needs an OpenAI-compatible endpoint)
 echo "AGENT_LLM_BASE_URL=https://api.groq.com/openai/v1" >> .env.local
 echo "AGENT_LLM_KEY=..." >> .env.local
+node scripts/make-crew.ts                              # keys for the three miners, saved in keys/
 npm run agents
 
 # Other scripts
-npm test            # sponsor allowlist and grid tests
+npm test            # unit tests
 npm run e2e         # fresh guest: onboard and strike on testnet
-npm run seed        # freeze tLOFI into random blocks (admin)
+npm run seed        # freeze tLOFI into random blocks
 npm run regrow      # pack every open hole with snow
 node scripts/status.ts
 ```
@@ -266,15 +289,27 @@ Then set `NEXT_PUBLIC_THAW_PACKAGE`, `NEXT_PUBLIC_THAW_TYPES_PACKAGE` (the same 
 
 </details>
 
+<details>
+<summary>Running the keeper on a server</summary>
+
+Put the bank and sponsor keys in `keys/gas.json` (`{"bank": "suiprivkey...", "sponsor": "suiprivkey..."}`), set their addresses in `web/lib/deployment.ts`, and give the website `THAW_SPONSOR_KEY`. Then:
+
+```bash
+deploy/keeper.sh root@your-server     # installs the systemd service thaw-keeper
+journalctl -u thaw-keeper -f          # watch it play
+```
+
+</details>
+
 ## Tests
 
 | Suite | Runner | Tests |
 |---|---|---|
 | Move: glacier rules, outcomes, blasts, regrowth, real randomness | `sui move test` | 15 |
-| Web: sponsor allowlist, grid neighbours, event and abort parsing | `node --test tests/` | 12 |
-| **Total** | | **27** |
+| Web: sponsor allowlist, grid neighbours, event and abort parsing, keeper spending rules, rate limits, ranking | `node --test tests/` | 18 |
+| **Total** | | **33** |
 
-`scripts/e2e-strike.ts` and `scripts/mcp-check.ts` run against testnet and are not counted.
+`scripts/e2e-strike.ts` and `scripts/mcp-check.ts` run against testnet and are not counted. GitHub Actions runs both suites, the type check and the build on every push.
 
 ## Project layout
 
@@ -287,6 +322,8 @@ web/
   app/page.tsx             landing page, built around the live glacier
   app/mine/page.tsx        the game
   app/faucet/page.tsx      tLOFI faucet
+  app/leaderboard, player  rankings and one page per miner
+  app/api/health/route.ts  is the game playable right now
   app/api/sponsor/route.ts gas sponsor endpoint
   components/              Game, Board (SVG glacier), Art (yeti, logo, coins)
   lib/ice.ts               geometry of the drawn blocks and cracks
@@ -294,13 +331,18 @@ web/
   lib/sponsor.ts           allowlist and sponsor signing
   lib/guest.ts             guest key and sponsored execution
   lib/wallet.ts            Sui wallet connection
-  agents/run.ts            three LLM miners
+  lib/query.ts             leaderboard and history over GraphQL
+  lib/pace.ts, upkeep.ts   keeper spending rules and refills
+  agents/keeper.ts         always-on miners and upkeep
+  agents/crew.ts           the three LLM miners
+  agents/run.ts            a short run from a laptop
   agents/brain.ts          prompt and decision parsing
   agents/mcp.ts            MCP server
   scripts/                 seed, regrow, status, e2e, MCP check
   scripts/art/             draws the yeti, logo and wordmark from geometry
   public/brand/            logo files (SVG and 1024px PNG)
   tests/                   node:test suite
+deploy/                    keeper install script and systemd unit
 deployments/testnet.json   deployed IDs
 docs/DESIGN.md             rules, objects, error codes
 ```
@@ -311,9 +353,9 @@ docs/DESIGN.md             rules, objects, error codes
 - **Guest keys live in the browser.** Clearing site data loses the miner. A guest miner cannot be moved to a wallet yet.
 - **A connected wallet approves every strike.** That is how wallets work; guests skip it.
 - **MetaMask's site scanner flags free hosting.** It blocks every `*.vercel.app` name we tried, including ones that do not exist, so MetaMask may warn about this site until it has its own domain.
-- **The sponsor key pays all gas.** It is a testnet key with a per-transaction cap and a per-address rate limit kept in memory, so the limit resets when the server restarts.
+- **Gas is limited.** If someone burns the website's gas wallet, play slows to about 50 strikes every 10 minutes until it refills. Rate limits are kept in memory per server instance; the wallet size is the hard cap.
+- **The keeper is one process on one server.** If it stops, people can still play until the website's gas runs out, and the health check fails.
 - **Two players on the same block race.** The loser gets "That block is already broken" and pays nothing.
-- **Agents run where you start them.** They are not hosted; the feed shows them only while `npm run agents` is running somewhere.
 
 ## License
 
