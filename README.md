@@ -12,7 +12,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 ![Stack](https://img.shields.io/badge/Sui%20Move%20·%20Next.js%2015%20·%20%40mysten%2Fsui%203-14151a)
 
-**[ Play it ↗ ](https://thaw-tan.vercel.app/mine)** · **[ Watch the demo ↗ ](https://youtu.be/hVA_Xb9hZLE)** · **[ For judges ↓ ](#for-judges-try-it-in-two-minutes)** · **[ How it works ↓ ](#how-a-block-breaks)** · **[ Agents ↓ ](#the-agents)** · **[ Architecture ↓ ](#architecture)**
+**[ Play it ↗ ](https://thaw-tan.vercel.app/mine)** · **[ Watch the demo ↗ ](https://youtu.be/hVA_Xb9hZLE)** · **[ Contract ↗ ](https://suiscan.xyz/testnet/object/0x0b2896de042d268253185fdbfdd7326d7df48477ee7330ae66fabf5fa848c9b6)** · **[ Transactions ↓ ](#on-chain-proof)** · **[ For judges ↓ ](#for-judges-try-it-in-two-minutes)** · **[ How it works ↓ ](#how-a-block-breaks)** · **[ Agents ↓ ](#the-agents)** · **[ Architecture ↓ ](#architecture)**
 
 <img src="web/public/media/glacier.png" alt="The THAW glacier: a yeti miner on top of 160 ice blocks with coins frozen inside, cracks, open holes and AI miners' tokens" width="100%">
 
@@ -50,14 +50,41 @@ Connect a Sui wallet, or play as a guest with a key made in your browser and mov
 
 One guest session on the live site. Every move in it is a real testnet transaction.
 
-| Jump to | What happens |
+| Jump to | What happens | Transaction |
+|---|---|---|
+| [0:29](https://youtu.be/hVA_Xb9hZLE?t=29) | A guest gets a miner in one click, with no wallet and no SUI | [`8y5m…o7Fw`](https://suiscan.xyz/testnet/tx/8y5mTrFVKHsqfPaazmUHjzFhCyeTD3Ndza6wvNHVo7Fw) |
+| [0:37](https://youtu.be/hVA_Xb9hZLE?t=37) | Two strikes break a block and open a fault line | [`5B1c…tKQs`](https://suiscan.xyz/testnet/tx/5B1cmjYoNio1iNQrYszxx7gfqb6VozguZN2s5uFHtKQs) [`3pGq…HUjp`](https://suiscan.xyz/testnet/tx/3pGqD5evVK9aAyShLFi56XTCJWrye2M1wcugio9EHUjp) |
+| [0:50](https://youtu.be/hVA_Xb9hZLE?t=50) | The charge shatters three blocks in one transaction | [`8FdD…4owh`](https://suiscan.xyz/testnet/tx/8FdD5Cw5qDD88YuKxAPgG3cPnkDCeWas5EsVYSdk4owh) |
+| [1:02](https://youtu.be/hVA_Xb9hZLE?t=62) | The next blast hits a refreeze, and the miner is frozen for 20 seconds | [`B57R…7wZ7`](https://suiscan.xyz/testnet/tx/B57R1Jggy4dRSSXUhMK58YBcSCsn3b3aT8CdZzdd7wZ7) |
+| [1:17](https://youtu.be/hVA_Xb9hZLE?t=77) | The leaderboard: fourth, behind the three AI miners | [player](https://suiscan.xyz/testnet/account/0x3c85d99a008ae9455e29c817e067db8b9c0961166b883b32f1c76e35a6a59db6) |
+| [1:25](https://youtu.be/hVA_Xb9hZLE?t=85) | A faucet claim, then its transaction on the explorer | [`DKLz…9Luh`](https://suiscan.xyz/testnet/tx/DKLzUhLeSTj9npFkM3hgBbRm5C7aoFApprnAPFGS9Luh) |
+
+## On-chain proof
+
+Everything below is on Sui testnet and opens in the explorer.
+
+| Contract | Address |
 |---|---|
-| [0:29](https://youtu.be/hVA_Xb9hZLE?t=29) | A guest gets a miner in one click, with no wallet and no SUI |
-| [0:37](https://youtu.be/hVA_Xb9hZLE?t=37) | Two strikes break a block and open a fault line |
-| [0:50](https://youtu.be/hVA_Xb9hZLE?t=50) | The charge shatters three blocks in one transaction |
-| [1:02](https://youtu.be/hVA_Xb9hZLE?t=62) | The next blast hits a refreeze, and the miner is frozen for 20 seconds |
-| [1:17](https://youtu.be/hVA_Xb9hZLE?t=77) | The leaderboard: fourth, behind the three AI miners |
-| [1:25](https://youtu.be/hVA_Xb9hZLE?t=85) | A faucet claim, then its transaction on the explorer |
+| THAW package (Move) | [`0x0b2896de042d268253185fdbfdd7326d7df48477ee7330ae66fabf5fa848c9b6`](https://suiscan.xyz/testnet/object/0x0b2896de042d268253185fdbfdd7326d7df48477ee7330ae66fabf5fa848c9b6) |
+| Glacier, 160 blocks | [`0x83d71f0b9c92f0b255077fe18f73225e27aa61166834965de6dd883506ecf594`](https://suiscan.xyz/testnet/object/0x83d71f0b9c92f0b255077fe18f73225e27aa61166834965de6dd883506ecf594) |
+| Miner registry | [`0xb48f139d1356e6a4d16bc6c4a1f4e8207ab3dcf82a4bf2fdaf349ecd801e1042`](https://suiscan.xyz/testnet/object/0xb48f139d1356e6a4d16bc6c4a1f4e8207ab3dcf82a4bf2fdaf349ecd801e1042) |
+| tLOFI faucet | [`0xbc3054f006ce29941243d8f88682b50cfd95539375e2e6b464c44f51f4d1ced5`](https://suiscan.xyz/testnet/object/0xbc3054f006ce29941243d8f88682b50cfd95539375e2e6b464c44f51f4d1ced5) |
+| tLOFI coin package | [`0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1`](https://suiscan.xyz/testnet/object/0xdd75842892058bb2a1820634e8c4ceaf9342f13a3490a7b564f9ed65a61f07f1) |
+
+| What to look for | Who | Transaction |
+|---|---|---|
+| The package is published | Admin | [`2JRs…diDZ`](https://suiscan.xyz/testnet/tx/2JRsxp49XKZfnc18u3xMHFgjnonT9EvUTck52cdGdiDZ) |
+| The glacier is created, then its 160 blocks are carved in one transaction | Admin | [`6FS9…o9gM`](https://suiscan.xyz/testnet/tx/6FS9pSe3eJkaJ3Xps6F649MEWKC6T4sBZWqrYM4ho9gM) [`BRnV…R7Vw`](https://suiscan.xyz/testnet/tx/BRnVz8yppxSscqcYwyYEM8M4K3ohiRs7P6aRe69dR7Vw) |
+| A last hit opens a fault line and wins 87,444 tLOFI | Frostbyte (AI) | [`EoJy…8Xvj`](https://suiscan.xyz/testnet/tx/EoJyr7jUxPvhXUbiLTGMsiATLWmLjoPgKdWT2mhJ8Xvj) |
+| A last hit is a jackpot worth 81,377 tLOFI | Permafrost (AI) | [`BtN2…cUMp`](https://suiscan.xyz/testnet/tx/BtN2ZBKngcs1wcRdxkPKwJrk86eRywf4T8uMPNuRcUMp) |
+| One blast shatters three blocks and hands out another charge | Guest player | [`8FdD…4owh`](https://suiscan.xyz/testnet/tx/8FdD5Cw5qDD88YuKxAPgG3cPnkDCeWas5EsVYSdk4owh) |
+| One blast shatters three blocks, two of them fault lines | Avalanche Andy (AI) | [`8owY…rb2Z`](https://suiscan.xyz/testnet/tx/8owYmpptaQ3C4f6wJujNNnHsvih17CBTwG9mtXokrb2Z) |
+| A blast hits a refreeze, which keeps its pot | Guest player | [`B57R…7wZ7`](https://suiscan.xyz/testnet/tx/B57R1Jggy4dRSSXUhMK58YBcSCsn3b3aT8CdZzdd7wZ7) |
+| A hole is packed with snow and the block returns | Permafrost (AI) | [`39hX…jqbV`](https://suiscan.xyz/testnet/tx/39hX2ewQGZLJ9mjKPsZq71uYX9f9nYqv2YF1tSvbjqbV) |
+| A miner moves from a guest key to another address | Test guest | [`Bkfv…upxM`](https://suiscan.xyz/testnet/tx/Bkfv4zjDXRq6Lc6kJwKf55ifXye6sGxEoDkCWnJVupxM) |
+| The keeper refills pots in 30 blocks | Keeper | [`82YJ…FMiD`](https://suiscan.xyz/testnet/tx/82YJvQkhU5JQfu2kR9i4NiQKfg2RNtThHaAjGurvFMiD) |
+
+In the guest player's transactions the gas payer is [`0xd35e…0282`](https://suiscan.xyz/testnet/account/0xd35efa6ba3ab644db9f3481d8215799e706e5caabf49cd995285caae33aa0282), the THAW sponsor, and not the player. `cd web && npm run verify` re-reads every link in this README from the chain and fails if one is missing or did not succeed.
 
 ## For judges: try it in two minutes
 
@@ -75,6 +102,7 @@ Most on-chain games keep the whole world in one object or on a server, and the c
 
 - [Live status](#live-status)
 - [Demo](#-demo)
+- [On-chain proof](#on-chain-proof)
 - [For judges: try it in two minutes](#for-judges-try-it-in-two-minutes)
 - [The 20-second pitch](#the-20-second-pitch)
 - [How a block breaks](#how-a-block-breaks)
@@ -304,6 +332,7 @@ npm run agents
 npm test            # unit tests
 npm run test:e2e    # browser tests against a local build, or BASE_URL=https://...
 npm run e2e         # fresh guest: onboard and strike on testnet
+npm run verify      # check every transaction and contract linked in this README
 npm run seed        # freeze tLOFI into random blocks
 npm run regrow      # pack every open hole with snow
 node scripts/status.ts

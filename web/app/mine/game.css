@@ -388,6 +388,18 @@
   text-underline-offset: 4px;
 }
 
+.proof {
+  display: flex;
+  gap: 18px;
+  margin-top: 14px;
+  font-weight: 700;
+}
+
+.proof a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 a.name:hover {
   text-decoration: underline;
 }

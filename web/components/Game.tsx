@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { EXPLORER } from '@/lib/deployment.ts';
+import { EXPLORER, GLACIER_ID, PACKAGE_ID } from '@/lib/deployment.ts';
 import { executeSponsored } from '@/lib/guest.ts';
 import { AGENTS, line, who } from '@/lib/names.ts';
 import {
@@ -494,6 +494,14 @@ export default function Game() {
                 </li>
               ))}
             </ul>
+            <p className="proof">
+              <a href={`${EXPLORER}/object/${PACKAGE_ID}`} target="_blank" rel="noreferrer">
+                Contract
+              </a>
+              <a href={`${EXPLORER}/object/${GLACIER_ID}`} target="_blank" rel="noreferrer">
+                Glacier object
+              </a>
+            </p>
           </div>
         </aside>
       </main>
